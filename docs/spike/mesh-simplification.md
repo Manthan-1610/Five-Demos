@@ -241,9 +241,9 @@ The generator's check also compares further joint, DOF, actuator and contact-geo
 | `assets/so101_web/assets/wrist_roll_follower_so101_v1.obj.gz` | 14,651 | `44ba6be93a587faec22f662fc7df0edfd1d5f10d3cb985262a32664268cbdfa5` |
 | `assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj.gz` | 12,565 | `12f57e917f376e9ce67771907cff1e71653c37c188d7cfef8aab70046d91eb7f` |
 
-**Cross-OS status: not yet proven.** The generator has run only on Windows (x64). The design aims at identical bytes on every OS: pure-JS gzip with a fixed header, scalar meshoptimizer (version 1.3.0 ships no SIMD build), integer grid quantisation, and deviation code that uses only exact float64 operations. CI now runs `npm run assets:web -- --check` on ubuntu-latest, windows-latest and macos-latest (core job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)), and the first CI run after this change is the proof. Separately, a tester found `node:zlib` deflate level 9 byte-identical to pako on 6 files (engine, XMLs, one STL), which supports the exact gzip-9 sizes the tests assert, but only on x64 Windows.
+**Cross-OS status: proven on x64 Linux, Windows and macOS; arm64 not covered.** CI on `66ab70b` passed `npm run assets:web -- --check` (every output byte-identical to the committed files) and `npm test` on ubuntu-latest, windows-latest and macos-15-intel, all x64. (`cb42799` and `e8a97f0` had already passed on Linux and Windows; their arm64 `macos-latest` jobs were cancelled after about 15 min without a runner, and GitHub's annotation cites macOS arm64 capacity constraints, so CI's macOS leg now uses the Intel `macos-15-intel` image.) The design aims at identical bytes on every OS: pure-JS gzip with a fixed header, scalar meshoptimizer (version 1.3.0 ships no SIMD build), integer grid quantisation, and deviation code that uses only exact float64 operations. The CI step is in the core job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The exact `node:zlib` gzip-9 and brotli-11 sizes the tests assert held on the same three x64 runners.
 
-For the golden state hashes themselves: per the project brief, CI on df28f4a passed the golden tests on ubuntu-latest and macos-latest. That run could not be re-checked here (the GitHub CLI is not authenticated). Browsers are still pending (spike task 4).
+For the golden state hashes themselves: CI on `df28f4a` passed the golden tests on ubuntu-latest, windows-latest and macos-latest (arm64; original model only, before the web model existed), and CI on `66ab70b` passed them on all three x64 runners, with both models. Browsers are still pending (spike task 4).
 
 ## Tests
 
@@ -270,8 +270,8 @@ Bench flags: `--check` exits 1 if the projected 20-rollout physics time exceeds 
 ## Open follow-ups
 
 1. **Human visual check of the simplified arm.** Nobody has looked at it yet, because there is no renderer (spike task 4). A heuristic flags about 20 of the 23,514 derived faces as folded relative to the original, about 13 mm² in total: 14 from simplification and 6 from quantisation (a reviewer's one-off scratch script, not committed: it compared each derived face's normal with the normal of the nearest original triangle, so the counts are approximate and cannot be reproduced from the repo). The same uncommitted script also found them to be geometric folds, not winding errors: every derived mesh is a closed, consistently oriented manifold, and its signed volume is within 1.6% of the original's. The distance-only error metric cannot see orientation, so single-sided rendering could show specks of 1-3 px. Do not change the meshes until a renderer shows the defect.
-2. **Cross-OS generator identity.** Pending the first CI run of `npm run assets:web -- --check` on ubuntu-latest and macos-latest.
-3. **Exact zlib sizes on other platforms.** The exact gzip-9 and brotli-11 sizes asserted in the tests are proven only on x64 Windows; macos-latest runs on arm64. CI will show whether they hold.
+2. **Generator identity on arm64.** Proven on x64 Linux, Windows and macOS (CI on `66ab70b`); not yet run on an arm64 machine, because GitHub's arm64 macOS runners were unavailable.
+3. **Exact zlib sizes on arm64.** The exact gzip-9 and brotli-11 sizes asserted in the tests hold on the three x64 CI runners; arm64 is unchecked.
 4. **Not built yet.** The browser loader with `DecompressionStream('gzip')` (spike task 4), and the physics-only model from task-1 Follow-up 8.
 
 ## Provenance
