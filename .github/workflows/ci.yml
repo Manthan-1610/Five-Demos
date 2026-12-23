@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 # The bench jobs do not wait for `core`: they are independent checks on
-# ubuntu, and waiting for every OS let one missing macOS runner skip them.
+# ubuntu, and waiting for every OS let one unavailable runner skip them.
 jobs:
   core:
     name: Core tests (${{ matrix.os }})
@@ -22,12 +22,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs on Intel (macos-15-intel). The arm64 macos-latest runners
+        # are capacity-constrained: in 3 of 4 runs the job was "not acquired by
+        # Runner of type hosted even after multiple attempts" and cancelled
+        # after about 15 min, whatever timeout-minutes said. macos-15-intel is
+        # supported until the macOS 15 image retires (GitHub: fall 2027).
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    # The timeout also counts time spent waiting for a runner. Hosted macOS
-    # runners are sometimes scarce: twice a macOS job got none within 15 min
-    # and was cancelled with no steps run. Give macOS longer to get one.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 45 || 15 }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
