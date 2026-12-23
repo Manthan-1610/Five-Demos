@@ -1,0 +1,656 @@
+{
+  "env": {
+    "node": "v22.17.1",
+    "os": "win32 10.0.26300 x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "cpuCount": 16,
+    "date": "2026-12-23T08:54:22.078Z",
+    "mujocoVersion": "4.2.0",
+    "variant": "web",
+    "scenePath": "assets/scenes/so101_block_web.xml",
+    "flags": [
+      "--check",
+      "--out",
+      "bench/results/sim.web.json"
+    ],
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "osVersion": "Windows 11 Home Single Language",
+    "totalMemoryBytes": 16931676160,
+    "v8": "12.4.254.21-node.27",
+    "bench": "bench/sim.bench.ts",
+    "command": "npm run bench:sim -- --check --out bench/results/sim.web.json",
+    "outFile": "bench/results/sim.web.json"
+  },
+  "variant": "web",
+  "size": {
+    "variant": "web",
+    "units": "bytes; MB below means decimal megabytes (1 MB = 1,000,000 bytes)",
+    "wireRule": "wireBytes = gzip-9 (node:zlib level 9) for .js/.wasm/.xml, which GitHub Pages gzips; the file size for pre-compressed .gz files, which are served as-is; the file size for any other file (Pages serves .stl uncompressed). Brotli is reference only: Pages never serves brotli.",
+    "engine": [
+      {
+        "file": "mujoco.js",
+        "key": null,
+        "kind": "engine",
+        "shippedBytes": 171184,
+        "wireBytes": 42642,
+        "wireEncoding": "gzip-9 by the host",
+        "gzip9": 42642,
+        "brotli11": 36636,
+        "decodedBytes": 171184,
+        "triangles": null,
+        "triangleSource": null
+      },
+      {
+        "file": "mujoco.wasm",
+        "key": null,
+        "kind": "engine",
+        "shippedBytes": 6143410,
+        "wireBytes": 1757623,
+        "wireEncoding": "gzip-9 by the host",
+        "gzip9": 1757623,
+        "brotli11": 1336874,
+        "decodedBytes": 6143410,
+        "triangles": null,
+        "triangleSource": null
+      }
+    ],
+    "model": [
+      {
+        "file": "assets/scenes/so101_block_web.xml",
+        "key": "assets/scenes/so101_block_web.xml",
+        "kind": "xml",
+        "shippedBytes": 1504,
+        "wireBytes": 798,
+        "wireEncoding": "gzip-9 by the host",
+        "gzip9": 798,
+        "brotli11": 668,
+        "decodedBytes": 1504,
+        "triangles": null,
+        "triangleSource": null
+      },
+      {
+        "file": "assets/so101_web/assets/base_motor_holder_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/base_motor_holder_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 4028,
+        "wireBytes": 4028,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 15998,
+        "triangles": 648,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/base_so101_v2.obj.gz",
+        "key": "assets/so101_web/assets/base_so101_v2.obj",
+        "kind": "mesh",
+        "shippedBytes": 19768,
+        "wireBytes": 19768,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 86763,
+        "triangles": 3652,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/motor_holder_so101_base_v1.obj.gz",
+        "key": "assets/so101_web/assets/motor_holder_so101_base_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 5324,
+        "wireBytes": 5324,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 22628,
+        "triangles": 934,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/motor_holder_so101_wrist_v1.obj.gz",
+        "key": "assets/so101_web/assets/motor_holder_so101_wrist_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 5812,
+        "wireBytes": 5812,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 24912,
+        "triangles": 1020,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/moving_jaw_so101_gripper_part0_v1.stl.gz",
+        "key": "assets/so101_web/assets/moving_jaw_so101_gripper_part0_v1.stl",
+        "kind": "mesh",
+        "shippedBytes": 20504,
+        "wireBytes": 20504,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 50684,
+        "triangles": 1012,
+        "triangleSource": "binary STL header"
+      },
+      {
+        "file": "assets/so101_web/assets/moving_jaw_so101_gripper_part1_v1.stl.gz",
+        "key": "assets/so101_web/assets/moving_jaw_so101_gripper_part1_v1.stl",
+        "kind": "mesh",
+        "shippedBytes": 141511,
+        "wireBytes": 141511,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 342684,
+        "triangles": 6852,
+        "triangleSource": "binary STL header"
+      },
+      {
+        "file": "assets/so101_web/assets/moving_jaw_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/moving_jaw_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 9254,
+        "wireBytes": 9254,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 37868,
+        "triangles": 1538,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/rotation_pitch_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/rotation_pitch_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 12605,
+        "wireBytes": 12605,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 53151,
+        "triangles": 2166,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/sts3215_03a_no_horn_v1.obj.gz",
+        "key": "assets/so101_web/assets/sts3215_03a_no_horn_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 7649,
+        "wireBytes": 7649,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 34117,
+        "triangles": 1394,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/sts3215_03a_v1.obj.gz",
+        "key": "assets/so101_web/assets/sts3215_03a_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 9010,
+        "wireBytes": 9010,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 41132,
+        "triangles": 1684,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/under_arm_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/under_arm_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 16776,
+        "wireBytes": 16776,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 70628,
+        "triangles": 2824,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/upper_arm_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/upper_arm_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 16366,
+        "wireBytes": 16366,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 68707,
+        "triangles": 2834,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/waveshare_mounting_plate_so101_v2.obj.gz",
+        "key": "assets/so101_web/assets/waveshare_mounting_plate_so101_v2.obj",
+        "kind": "mesh",
+        "shippedBytes": 1448,
+        "wireBytes": 1448,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 6003,
+        "triangles": 266,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/wrist_roll_follower_so101_camera_mount.stl.gz",
+        "key": "assets/so101_web/assets/wrist_roll_follower_so101_camera_mount.stl",
+        "kind": "mesh",
+        "shippedBytes": 55796,
+        "wireBytes": 55796,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 122884,
+        "triangles": 2456,
+        "triangleSource": "binary STL header"
+      },
+      {
+        "file": "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl.gz",
+        "key": "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl",
+        "kind": "mesh",
+        "shippedBytes": 29645,
+        "wireBytes": 29645,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 73784,
+        "triangles": 1474,
+        "triangleSource": "binary STL header"
+      },
+      {
+        "file": "assets/so101_web/assets/wrist_roll_follower_so101_v1.obj.gz",
+        "key": "assets/so101_web/assets/wrist_roll_follower_so101_v1.obj",
+        "kind": "mesh",
+        "shippedBytes": 14651,
+        "wireBytes": 14651,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 60298,
+        "triangles": 2436,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj.gz",
+        "key": "assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj",
+        "kind": "mesh",
+        "shippedBytes": 12565,
+        "wireBytes": 12565,
+        "wireEncoding": "pre-compressed .gz, served as-is",
+        "gzip9": null,
+        "brotli11": null,
+        "decodedBytes": 52040,
+        "triangles": 2118,
+        "triangleSource": "OBJ f lines, fan-triangulated (k-2 per face)"
+      },
+      {
+        "file": "assets/so101_web/so101.xml",
+        "key": "assets/so101_web/so101.xml",
+        "kind": "xml",
+        "shippedBytes": 17155,
+        "wireBytes": 3453,
+        "wireEncoding": "gzip-9 by the host",
+        "gzip9": 3453,
+        "brotli11": 2977,
+        "decodedBytes": 17155,
+        "triangles": null,
+        "triangleSource": null
+      }
+    ],
+    "totals": {
+      "engineWireBytes": 1800265,
+      "modelWireBytes": 386963,
+      "xmlWireBytes": 4251,
+      "meshWireBytes": 382712,
+      "engineAndModelWireBytes": 2187228,
+      "shippedRawBytes": {
+        "engine": 6314594,
+        "model": 401371
+      },
+      "meshFiles": 17,
+      "meshFilesPrecompressed": 17,
+      "decodedMeshRawBytes": 1164281,
+      "meshTriangles": 35308,
+      "brotli11OfNonPrecompressedFiles": {
+        "files": 4,
+        "bytes": 1377155,
+        "note": "reference only: brotli-11 of every engine/model file that is NOT a pre-compressed .gz"
+      },
+      "engineAndModelGzip9IfHostGzippedEveryFile": {
+        "bytes": 2187228,
+        "note": "reference only (the task-1 metric): gzip-9 of every file that is not pre-compressed, plus the size of the .gz files; differs from engineAndModelWireBytes only when a mesh is shipped uncompressed"
+      }
+    },
+    "budget": {
+      "metric": "engine + model WIRE bytes",
+      "firstLoadBudgetBytes": 5000000,
+      "goThresholdBytes": 4000000,
+      "measuredWireBytes": 2187228,
+      "measuredWireMB": 2.187,
+      "meetsBudget": true,
+      "meetsGo": true,
+      "verdict": "GO",
+      "engineWireBytes": 1800265,
+      "modelWireBytes": 386963,
+      "modelWireAllowedForGo": 2199735,
+      "modelWireAllowedForBudget": 3199735,
+      "meshShareOfWireTotal": 0.175,
+      "engineShareOfWireTotal": 0.8231,
+      "stretch": {
+        "modelWireTargetBytes": 1200000,
+        "meets": true,
+        "note": "stretch goal, not a gate"
+      }
+    }
+  },
+  "speed": {
+    "variant": "web",
+    "scene": {
+      "path": "assets/scenes/so101_block_web.xml",
+      "timestep": 0.005,
+      "nq": 13,
+      "nv": 12,
+      "nu": 6,
+      "nbody": 10
+    },
+    "ctrlPose": "all zeros (idle hold pose), set once, never reset between runs",
+    "warmupSteps": 1000,
+    "runs": 5,
+    "stepsPerRun": 10000,
+    "perRunUsPerStep": [
+      24.705,
+      15.654,
+      16.744,
+      14.739,
+      15.281
+    ],
+    "medianUsPerStep": 15.654,
+    "minUsPerStep": 14.739,
+    "stepsPerSecond": 63880,
+    "realTimeFactor": 319.4,
+    "blockZAtLoad": 0.066,
+    "blockZStart": 0.064892,
+    "blockZEnd": 0.064892,
+    "simulatedSecondsBeforeBlockZEnd": 255,
+    "stateHashAfterTimedRuns": "272e3433d273c6a5",
+    "projection": {
+      "rollouts": 20,
+      "simSecondsEach": 10,
+      "stepsTotal": 40000,
+      "physicsSecondsAtMedian": 0.626,
+      "physicsSecondsAtMin": 0.59,
+      "budgetSeconds": 10,
+      "goThresholdSeconds": 5,
+      "verdict": "GO"
+    },
+    "load": {
+      "loadMujocoMs": 62.7,
+      "firstLoadMs": 195.8,
+      "meanLoadMsOverMemoryCycles": 10.2,
+      "coldFirstLoadMs": 195.8,
+      "warmReloadMeanMs": 10.2,
+      "warmReloadMedianMs": 9.8,
+      "warmReloadMinMs": 7.5,
+      "warmReloadMaxMs": 17,
+      "warmReloads": 100,
+      "note": "coldFirstLoadMs = firstLoadMs (files written to a fresh VFS, all meshes compiled; the files were read and, for the web variant, gunzipped before timing started). warmReload* = loadSpikeScene time over the memory load/step/delete cycles, where the VFS files are already present and unchanged, so MuJoCo's per-file mesh cache is reused; meanLoadMsOverMemoryCycles equals warmReloadMeanMs. See variantComparison for both variants on fresh modules."
+    }
+  },
+  "memory": {
+    "variant": "web",
+    "units": "bytes of WebAssembly linear memory (wasmHeapBytes)",
+    "afterLoadMujoco": 17629184,
+    "heapAfterFirstSceneLoad": 46989312,
+    "resetCycles": {
+      "cycles": 100,
+      "stepsPerCycle": 500,
+      "afterReset10": 46989312,
+      "afterReset100": 46989312,
+      "growth10to100": 0,
+      "meanCycleMs": 7.75
+    },
+    "loadCycles": {
+      "cycles": 100,
+      "stepsPerCycle": 500,
+      "heapBeforeLoadCycles": 46989312,
+      "afterCycle10": 56426496,
+      "afterCycle100": 56426496,
+      "growth10to100": 0,
+      "meanCycleMs": 18.4,
+      "totalWallSeconds": 1.8
+    },
+    "growthLimitBytes": 1000000,
+    "verdict": "PASS"
+  },
+  "relaxedSimd": {
+    "checked": true,
+    "relaxedSimdOpcodeCount": 0,
+    "simdInstructionCount": 0,
+    "functionsScanned": 7346,
+    "instructionsScanned": 2219356,
+    "targetFeatures": null,
+    "note": "Decoded every instruction of every function body in the code section (section id 10) with a full opcode walker (MVP, sign-ext, non-trapping float, bulk memory, reference types, SIMD, relaxed SIMD, threads, exceptions, tail calls); each body must end exactly at its declared size with balanced blocks. Relaxed SIMD = 0xFD sub-opcodes 0x100-0x113."
+  },
+  "variantComparison": {
+    "gated": false,
+    "note": "Reported, not gated. Each run uses a FRESH module from loadMujoco() in this one Node process: files are read (and, for web, gunzipped: readAndDecodeMs) before timing, then coldFirstLoadMs = the first loadSpikeScene (all meshes compiled), heapAfterFirstLoad = wasmHeapBytes right after it (linear memory never shrinks, so this is the peak through the first load), then 1000 steps with ctrl zero, then 5 warm reloads (unchanged VFS files, mesh cache reused); peakHeapBytes = heap after all of that. The order of variant loads alternates per repetition; the shared process (JIT warm-up, GC of earlier modules, OS file cache) can still bias cold numbers, so min and median are reported. The modules of this section run after the speed/memory section's module in the same process.",
+    "expectedHashes": {
+      "atLoad": "5ead5bac00f8a5a2",
+      "after1000Steps": "d6c4008b2c70fca5"
+    },
+    "reps": 3,
+    "order": [
+      "web",
+      "original",
+      "original",
+      "web",
+      "web",
+      "original"
+    ],
+    "web": {
+      "scenePath": "assets/scenes/so101_block_web.xml",
+      "freshModules": 3,
+      "coldFirstLoadMs": {
+        "min": 111.6,
+        "median": 120.1,
+        "max": 124.9
+      },
+      "warmReloadMs": {
+        "min": 9.6,
+        "median": 11.2,
+        "max": 15.9
+      },
+      "readAndDecodeMs": {
+        "min": 5.7,
+        "median": 6.7,
+        "max": 6.8
+      },
+      "heapAfterFirstLoadBytes": {
+        "min": 46989312,
+        "max": 46989312
+      },
+      "peakHeapBytes": {
+        "min": 56426496,
+        "max": 56426496
+      },
+      "stateHashAtLoad": "5ead5bac00f8a5a2",
+      "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+      "matchesGoldenLoadHash": true,
+      "matchesGolden1000StepHash": true
+    },
+    "original": {
+      "scenePath": "assets/scenes/so101_block.xml",
+      "freshModules": 3,
+      "coldFirstLoadMs": {
+        "min": 636.8,
+        "median": 651,
+        "max": 651.5
+      },
+      "warmReloadMs": {
+        "min": 29.2,
+        "median": 33.7,
+        "max": 43.6
+      },
+      "readAndDecodeMs": {
+        "min": 7.4,
+        "median": 8.1,
+        "max": 10.1
+      },
+      "heapAfterFirstLoadBytes": {
+        "min": 345440256,
+        "max": 345440256
+      },
+      "peakHeapBytes": {
+        "min": 414580736,
+        "max": 414580736
+      },
+      "stateHashAtLoad": "5ead5bac00f8a5a2",
+      "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+      "matchesGoldenLoadHash": true,
+      "matchesGolden1000StepHash": true
+    },
+    "webVsOriginal": {
+      "coldFirstLoadMedianMsRatio": 0.184,
+      "heapAfterFirstLoadMaxBytesDelta": -298450944,
+      "peakHeapMaxBytesDelta": -358154240
+    },
+    "runs": [
+      {
+        "variant": "web",
+        "rep": 1,
+        "orderInProcess": 1,
+        "readAndDecodeMs": 6.7,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 120.1,
+        "heapAfterFirstLoad": 46989312,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 46989312,
+        "warmReloadMs": [
+          13.2,
+          15.9,
+          12.2,
+          11.5,
+          11
+        ],
+        "peakHeapBytes": 56426496
+      },
+      {
+        "variant": "original",
+        "rep": 1,
+        "orderInProcess": 2,
+        "readAndDecodeMs": 10.1,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 651.5,
+        "heapAfterFirstLoad": 345440256,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 345440256,
+        "warmReloadMs": [
+          43.1,
+          35.7,
+          35.3,
+          31.6,
+          35.8
+        ],
+        "peakHeapBytes": 414580736
+      },
+      {
+        "variant": "original",
+        "rep": 2,
+        "orderInProcess": 3,
+        "readAndDecodeMs": 8.1,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 651,
+        "heapAfterFirstLoad": 345440256,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 345440256,
+        "warmReloadMs": [
+          43.6,
+          33.4,
+          30.7,
+          29.2,
+          30.3
+        ],
+        "peakHeapBytes": 414580736
+      },
+      {
+        "variant": "web",
+        "rep": 2,
+        "orderInProcess": 4,
+        "readAndDecodeMs": 5.7,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 111.6,
+        "heapAfterFirstLoad": 46989312,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 46989312,
+        "warmReloadMs": [
+          10.9,
+          14.7,
+          10.3,
+          9.6,
+          10.5
+        ],
+        "peakHeapBytes": 56426496
+      },
+      {
+        "variant": "web",
+        "rep": 3,
+        "orderInProcess": 5,
+        "readAndDecodeMs": 6.8,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 124.9,
+        "heapAfterFirstLoad": 46989312,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 46989312,
+        "warmReloadMs": [
+          11.3,
+          14.4,
+          11.2,
+          10.7,
+          10.1
+        ],
+        "peakHeapBytes": 56426496
+      },
+      {
+        "variant": "original",
+        "rep": 3,
+        "orderInProcess": 6,
+        "readAndDecodeMs": 7.4,
+        "heapAfterLoadMujoco": 17629184,
+        "coldFirstLoadMs": 636.8,
+        "heapAfterFirstLoad": 345440256,
+        "stateHashAtLoad": "5ead5bac00f8a5a2",
+        "stateHashAfter1000Steps": "d6c4008b2c70fca5",
+        "heapAfterSteps": 345440256,
+        "warmReloadMs": [
+          40.8,
+          33,
+          33.7,
+          33.7,
+          33.2
+        ],
+        "peakHeapBytes": 414580736
+      }
+    ]
+  },
+  "decision": {
+    "variant": "web",
+    "size": "GO",
+    "sizeMeetsGo": true,
+    "speed": "GO",
+    "memory": "PASS",
+    "browser": "not measured (spike task 4)"
+  }
+}

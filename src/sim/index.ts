@@ -4,9 +4,10 @@
  *
  * Deterministic and platform-neutral: no node:* imports, no clock, no
  * Math.random and no engine-dependent Math functions (the determinism lint
- * rules for src/core also cover src/sim). Reading files from disk lives in
- * nodeAssets.ts; a browser build passes fetched bytes to loadSpikeScene()
- * instead.
+ * rules for src/core also cover src/sim). Reading files from disk, and
+ * decompressing the pre-gzipped meshes of the "web" variant, lives in
+ * nodeAssets.ts; a browser build passes fetched, already-decoded bytes to
+ * loadSpikeScene() instead. This module never decompresses anything.
  *
  * Only the default (single-threaded) entry point is imported. The
  * "@mujoco/mujoco/mt" build needs SharedArrayBuffer and cross-origin
@@ -18,8 +19,34 @@ import { hashFloat64 } from "../core/hash.js";
 
 export type MujocoModule = MainModule;
 
-/** Repo-relative path of the spike scene; also its path under the VFS root. */
-export const SPIKE_SCENE_PATH = "assets/scenes/so101_block.xml";
+/**
+ * Which copy of the SO-101 model the spike scene uses:
+ * - "web": the derived, web-ready copy in assets/so101_web/ (visual meshes
+ *   simplified, unused mesh declaration removed, every mesh shipped as a
+ *   pre-gzipped <name>.<ext>.gz; physics unchanged). The default.
+ * - "original": the vendored, unmodified Menagerie model in assets/so101/.
+ */
+export type SceneVariant = "web" | "original";
+
+/**
+ * Repo-relative path of each variant's scene XML; also its path under the
+ * VFS root.
+ */
+export const SPIKE_SCENE_PATHS: Readonly<Record<SceneVariant, string>> = Object.freeze({
+  web: "assets/scenes/so101_block_web.xml",
+  original: "assets/scenes/so101_block.xml",
+});
+
+/**
+ * Repo-relative path of the DEFAULT spike scene (the "web" variant); also its
+ * path under the VFS root.
+ *
+ * Changed in the mesh-shrinking task: this used to be the original scene,
+ * "assets/scenes/so101_block.xml" (now SPIKE_SCENE_PATHS.original). The web
+ * scene has the same bodies, joints, actuators, inertials and collision
+ * geometry, so the golden state hashes are unchanged.
+ */
+export const SPIKE_SCENE_PATH: string = SPIKE_SCENE_PATHS.web;
 
 /** Name of the free-jointed block body (and its geom) in the spike scene. */
 export const BLOCK_BODY_NAME = "block";
@@ -299,17 +326,55 @@ class MujocoSpikeScene implements SpikeScene {
 }
 
 /**
- * Writes every entry of files into the Emscripten virtual file system under
- * "/" (keys are repo-relative paths such as "assets/so101/so101.xml") and
- * loads SPIKE_SCENE_PATH. A file whose VFS copy already has identical bytes
- * is not rewritten, so MuJoCo's mesh cache stays valid across repeat loads;
- * a file with different bytes is overwritten.
- * Throws "MuJoCo Error: Loading error: ..." if the XML does not compile.
+ * The scene XML key loadSpikeScene() loads. An explicit scenePath must be a
+ * key of files. Without one, exactly one of the two known scene paths
+ * (SPIKE_SCENE_PATHS.web, SPIKE_SCENE_PATHS.original) must be a key of files.
  */
-export function loadSpikeScene(mj: MujocoModule, files: ReadonlyMap<string, Uint8Array>): SpikeScene {
-  if (!files.has(SPIKE_SCENE_PATH)) throw new Error(`loadSpikeScene: files must include "${SPIKE_SCENE_PATH}".`);
+function resolveScenePath(files: ReadonlyMap<string, Uint8Array>, scenePath: string | undefined): string {
+  if (scenePath !== undefined) {
+    if (!files.has(scenePath)) throw new Error(`loadSpikeScene: files must include "${scenePath}".`);
+    return scenePath;
+  }
+  const hasWeb = files.has(SPIKE_SCENE_PATHS.web);
+  const hasOriginal = files.has(SPIKE_SCENE_PATHS.original);
+  if (hasWeb && hasOriginal) {
+    throw new Error(
+      `loadSpikeScene: files include both "${SPIKE_SCENE_PATHS.web}" and "${SPIKE_SCENE_PATHS.original}"; ` +
+        "pass scenePath to choose one.",
+    );
+  }
+  if (hasWeb) return SPIKE_SCENE_PATHS.web;
+  if (hasOriginal) return SPIKE_SCENE_PATHS.original;
+  throw new Error(
+    `loadSpikeScene: files must include "${SPIKE_SCENE_PATHS.web}" or "${SPIKE_SCENE_PATHS.original}" ` +
+      "(or pass scenePath naming a scene XML in files).",
+  );
+}
+
+/**
+ * Writes every entry of files into the Emscripten virtual file system under
+ * "/" (keys are repo-relative paths such as "assets/so101_web/so101.xml";
+ * values are DECODED bytes, never .gz) and loads the scene XML at scenePath.
+ *
+ * scenePath defaults to whichever of SPIKE_SCENE_PATHS.web (preferred name:
+ * SPIKE_SCENE_PATH) or SPIKE_SCENE_PATHS.original is in files; if both or
+ * neither are, it throws. So readSpikeSceneFiles("original") followed by
+ * loadSpikeScene(mj, files) loads the original scene, and the default
+ * readSpikeSceneFiles() loads the web scene.
+ *
+ * A file whose VFS copy already has identical bytes is not rewritten, so
+ * MuJoCo's mesh cache stays valid across repeat loads; a file with different
+ * bytes is overwritten. Throws "MuJoCo Error: Loading error: ..." if the XML
+ * does not compile.
+ */
+export function loadSpikeScene(
+  mj: MujocoModule,
+  files: ReadonlyMap<string, Uint8Array>,
+  scenePath?: string,
+): SpikeScene {
+  const path = resolveScenePath(files, scenePath);
   writeFiles(mj, files);
-  const model = mj.MjModel.from_xml_path("/" + SPIKE_SCENE_PATH);
+  const model = mj.MjModel.from_xml_path("/" + path);
   let scene: MujocoSpikeScene | undefined;
   try {
     scene = new MujocoSpikeScene(mj, model);

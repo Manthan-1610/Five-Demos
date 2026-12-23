@@ -8,13 +8,18 @@
  * public src/sim contract (loadSpikeScene with a files map); changed files are
  * built in memory only, nothing under assets/ is written.
  *
- * Timing: the first (cold) load in this file compiles all 18 meshes (about
- * 0.7-0.9 s measured); later loads with unchanged files reuse the mesh cache
- * (about 30-70 ms measured by Engineering). Timeouts stay generous for slow
- * CI runners.
+ * Variant: the derived "web" scene (SPIKE_SCENE_PATHS.web, the default of
+ * readSpikeSceneFiles()), passed explicitly to loadSpikeScene() so the test is
+ * explicit about which scene it edits. Its physics is identical to the original
+ * scene, so the goldens are the same.
+ *
+ * Timing: the first (cold) load in this file compiles all 17 web meshes (13
+ * simplified visual OBJs + 4 unchanged physics STLs); later loads with
+ * unchanged files reuse the mesh cache. Timeouts stay generous for slow CI
+ * runners.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SPIKE_SCENE_PATH, loadMujoco, loadSpikeScene, type MujocoModule, type SpikeScene } from "../../src/sim/index.js";
+import { SPIKE_SCENE_PATHS, loadMujoco, loadSpikeScene, type MujocoModule, type SpikeScene } from "../../src/sim/index.js";
 import { readSpikeSceneFiles } from "../../src/sim/nodeAssets.js";
 
 /**
@@ -25,7 +30,13 @@ import { readSpikeSceneFiles } from "../../src/sim/nodeAssets.js";
 const GOLDEN_LOAD_HASH = "5ead5bac00f8a5a2";
 const GOLDEN_1000_STEP_HASH = "d6c4008b2c70fca5";
 
-/** The block body's start tag in assets/scenes/so101_block.xml. */
+/** The scene this file loads and edits (the derived web scene). */
+const SCENE_PATH = SPIKE_SCENE_PATHS.web;
+
+/**
+ * The block body's start tag in assets/scenes/so101_block_web.xml (identical to
+ * so101_block.xml apart from the include and meshdir lines).
+ */
 const BLOCK_TAG = '<body name="block" pos="0.25 0 0.066">';
 const MOVED_BLOCK_TAG = '<body name="block" pos="0.22 0 0.066">';
 
@@ -33,9 +44,11 @@ const MOVED_BLOCK_TAG = '<body name="block" pos="0.22 0 0.066">';
  * A gripper collision mesh (class collision_gripper_mesh: contype 1, mass 0) on
  * the fixed jaw. Its geom collides, so a change to its shape can change the
  * dynamics; visual meshes cannot (contype 0, and every arm body has an
- * explicit <inertial>).
+ * explicit <inertial>). In the web variant this VFS entry is the gunzipped
+ * assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl.gz,
+ * byte-identical to the original binary STL.
  */
-const MESH_KEY = "assets/so101/assets/wrist_roll_follower_so101_gripper_part0_v1.stl";
+const MESH_KEY = "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl";
 /** Scale applied to every vertex of MESH_KEY (see scaledBinaryStl). */
 const MESH_SCALE = 20;
 
@@ -46,7 +59,7 @@ let files: Map<string, Uint8Array>;
 
 beforeAll(async () => {
   mj = await loadMujoco();
-  files = readSpikeSceneFiles();
+  files = readSpikeSceneFiles("web");
 }, TIMEOUT_MS);
 
 afterAll(() => {
@@ -55,7 +68,7 @@ afterAll(() => {
 
 /** Loads one scene from `map`, runs `body`, and deletes the scene even on failure. */
 function withScene<T>(map: ReadonlyMap<string, Uint8Array>, body: (scene: SpikeScene) => T): T {
-  const scene = loadSpikeScene(mj, map);
+  const scene = loadSpikeScene(mj, map, SCENE_PATH);
   try {
     return body(scene);
   } finally {
@@ -103,9 +116,9 @@ describe("loadSpikeScene VFS cache: changed bytes are picked up, original bytes 
       expect(original.pos[0]).toBeCloseTo(0.25, 9);
 
       // Edit the scene XML text in memory only: block start x 0.25 -> 0.22.
-      const sceneXml = new TextDecoder().decode(files.get(SPIKE_SCENE_PATH)!);
+      const sceneXml = new TextDecoder().decode(files.get(SCENE_PATH)!);
       expect(sceneXml.split(BLOCK_TAG)).toHaveLength(2); // exactly one occurrence
-      const moved = withReplaced(SPIKE_SCENE_PATH, new TextEncoder().encode(sceneXml.replace(BLOCK_TAG, MOVED_BLOCK_TAG)));
+      const moved = withReplaced(SCENE_PATH, new TextEncoder().encode(sceneXml.replace(BLOCK_TAG, MOVED_BLOCK_TAG)));
 
       const changed = withScene(moved, (scene) => ({ hash: scene.stateHash(), pos: scene.blockPosition() }));
       expect(Math.abs(changed.pos[0]! - 0.22)).toBeLessThanOrEqual(1e-9);

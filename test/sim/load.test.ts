@@ -11,8 +11,10 @@ import { readSpikeSceneFiles } from "../../src/sim/nodeAssets.js";
  * Engineering's report, except where a comment says otherwise.
  *
  * There is no vitest config, so every MuJoCo hook and test sets its own
- * timeout. The first (cold) scene load in a module compiles all 18 meshes
- * (about 0.7-0.9 s measured); later loads in the same module leave unchanged
+ * timeout. The scene is the default "web" variant (readSpikeSceneFiles()), so
+ * the XML facts below are read from the web scene and its so101.xml, the files
+ * actually loaded. The first (cold) scene load in a module compiles all 17 web
+ * meshes; later loads in the same module leave unchanged
  * files alone and reuse MuJoCo's mesh cache (about 30-70 ms measured by
  * Engineering). The 60 s timeouts are deliberately generous for slow CI
  * runners.
@@ -45,8 +47,8 @@ function numbers(value: string | undefined): number[] {
   return value.trim().split(/\s+/).map(Number);
 }
 
-const MODEL_XML = stripComments(readRepoText("assets/so101/so101.xml"));
-const SCENE_XML = stripComments(readRepoText("assets/scenes/so101_block.xml"));
+const MODEL_XML = stripComments(readRepoText("assets/so101_web/so101.xml"));
+const SCENE_XML = stripComments(readRepoText("assets/scenes/so101_block_web.xml"));
 
 /** qpos/qvel sizes per MJCF joint type; the MJCF default joint type is hinge. */
 const JOINT_DIMS: Record<string, { q: number; v: number }> = {

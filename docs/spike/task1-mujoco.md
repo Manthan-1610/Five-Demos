@@ -1,6 +1,8 @@
 # Spike task 1: MuJoCo WebAssembly feasibility (measured in Node)
 
-This spike checks the design doc's choice of physics engine: the official `@mujoco/mujoco` npm package (single-threaded build) running the MuJoCo Menagerie SO-101 arm. It measures download size, step speed, memory behaviour under repeated load and delete, determinism, relaxed-SIMD use and licensing, and applies a decision rule that was set before measuring. The engine loads the scene, steps it fast (a projected 0.668 s of physics for 20 × 10 s rollouts against a 10 s budget), shows no heap growth over 100 load/step/delete cycles, and is deterministic and Apache-2.0 licensed. The one failure is size: engine plus model is 6,248,202 B with brotli-11 and 8,412,659 B with gzip-9, both over the 5 MB first-load budget, and the arm meshes are 77.96% of the brotli total. GitHub Pages, the planned host, serves gzip rather than brotli and does not compress `.stl` files, so on Pages the gzip figure is the one that applies, and only if the meshes ship pre-compressed. Almost all mesh bytes are visual-only, so cutting them does not touch the physics. **Verdict: CONDITIONAL. MuJoCo holds, subject to mesh simplification.** Rapier is not needed. Everything here was measured in Node on one laptop; browser numbers are not measured (spike task 4).
+This spike checks the design doc's choice of physics engine: the official `@mujoco/mujoco` npm package (single-threaded build) running the MuJoCo Menagerie SO-101 arm. It measures download size, step speed, memory behaviour under repeated load and delete, determinism, relaxed-SIMD use and licensing, and applies a decision rule that was set before measuring. The engine loads the scene, steps it fast (a projected 0.668 s of physics for 20 × 10 s rollouts against a 10 s budget), shows no heap growth over 100 load/step/delete cycles, and is deterministic and Apache-2.0 licensed. The one failure is size: engine plus model is 6,248,202 B with brotli-11 and 8,412,659 B with gzip-9, both over the 5 MB first-load budget, and the arm meshes are 77.96% of the brotli total. GitHub Pages, the planned host, serves gzip rather than brotli and does not compress `.stl` files, so on Pages the gzip figure is the one that applies, and only if the meshes ship pre-compressed. Almost all mesh bytes are visual-only, so cutting them does not touch the physics. At task 1 the verdict was **CONDITIONAL: MuJoCo holds, subject to mesh simplification.** Rapier is not needed. Everything here was measured in Node on one laptop; browser numbers are not measured (spike task 4).
+
+**Update 2026-12-23 (mesh simplification):** the simplification has been done; see [mesh-simplification.md](mesh-simplification.md). A derived web model in `assets/so101_web/`, now the default, ships the 13 visual-only meshes simplified and every mesh pre-gzipped. Engine + model is **2,187,228 B on the wire** (engine 1,800,265 + model 386,963), under the 4,000,000 B GO line, with the golden state hashes unchanged. The size row is now GO, so the **current verdict is GO: MuJoCo holds.** Browser numbers are still spike task 4. The task-1 measurements below are kept as history; dated update notes mark what changed. Current runs: [`bench/results/sim.web.json`](../../bench/results/sim.web.json) and [`bench/results/sim.original.json`](../../bench/results/sim.original.json).
 
 ## Setup
 
@@ -21,6 +23,8 @@ This spike checks the design doc's choice of physics engine: the official `@mujo
 ## Size
 
 All sizes are in bytes. The budget uses decimal megabytes, as the bench's `size.units` says: 5 MB = 5,000,000 B and 4 MB = 4,000,000 B. Compression is `node:zlib` gzip level 9 and brotli quality 11.
+
+The tables in this section are the task-1 measurement of the original model. For the derived web model, which is now the default, see the update at the end of "Against the budget" and [mesh-simplification.md](mesh-simplification.md).
 
 ### Per file
 
@@ -77,6 +81,8 @@ The STL files live in `assets/so101/assets/`.
 - **This is why Rapier would not help.** The meshes are render geometry that the app has to ship whichever engine it uses. MuJoCo's own share is the engine: 1,373,510 B brotli, 1,800,265 B gzip.
 - Mesh decimation was not measured. A 67% byte cut means roughly 3× fewer triangles than the current 348,164. Whether the arm still looks right after that is a judgement, not a measurement.
 
+**Update 2026-12-23 (mesh simplification):** the cut has been made and measured; the full record is [mesh-simplification.md](mesh-simplification.md). The 13 visual-only meshes were simplified with meshoptimizer 1.3.0 within a sampled 0.5 mm maximum and 0.1 mm mean two-sided deviation per mesh (worst maximum 0.3942 mm, worst per-direction mean 0.0603 mm), quantised to a 0.01 mm grid and re-encoded as OBJ. The 4 physics meshes ship as the original STL bytes. Every mesh ships pre-gzipped, and the unused `moving_jaw_so101_gripper_v1.stl` is no longer declared or shipped. The gzipped mesh bytes went from 6,608,200 B (gzip-9 of the 18 raw STLs, above) to 382,712 B of shipped `.gz` files (17 meshes), a 94.2% cut against the 51.64% needed to fit and 66.78% needed for GO. Triangles went from 348,164 to 35,308 (23,514 visual + 11,794 physics). Engine + model on the wire is now 2,187,228 B (engine 1,800,265 + model 386,963), so the size is **GO**. Source: `size.totals` and `size.budget` in [`bench/results/sim.web.json`](../../bench/results/sim.web.json). The original model, measured the same way in [`bench/results/sim.original.json`](../../bench/results/sim.original.json), is 19,214,171 B on the wire, because Pages serves `.stl` uncompressed.
+
 ## Speed
 
 **Protocol.** The arm holds a fixed pose (ctrl all zeros, set once and never reset between runs) and the block rests on the table, so contacts are active. 1,000 warm-up steps, then 5 timed runs of 10,000 steps each, single-threaded `mj_step`.
@@ -106,6 +112,8 @@ That is about 7.5× under the 5 s GO line and 15× under the 10 s budget.
 
 **The `--check` gate.** `npm run bench:sim -- --check` exits 1 if the projection at the median exceeds 6 s (the 5 s GO threshold plus 20%). That branch was exercised with a throwaway preload that slows `performance.now()`: at ×10 it exited 1 with a 6.979 s projection, and at ×8 it exited 0 with 5.079 s. The error exit (code 2) was exercised the same way. `--check` gates speed only. Size is report-only: 6.248 MB is already 25% over the 5 MB budget, past the design doc's 20% CI tolerance, so enforcing it now would always fail.
 
+**Update 2026-12-23 (mesh simplification):** `--check` now also gates size: it exits 1 if engine + model wire bytes exceed 5,000,000 B, with no tolerance, because sizes are deterministic. `--check-size` applies the size gate alone, without the speed gate. `--original` measures the original model instead of the default web model, and `--out <file>` also writes the JSON, with provenance, to a file. The CI `sim-bench` job now runs `--check-size`, so size is gated in CI; speed is still report-only. In the committed web run the projection is 0.626 s at the median (0.59 s at the min), and in the committed original run 0.679 s (0.661 s); both are GO, and the spread is normal run-to-run variation.
+
 ## Scene load times
 
 | Measure | Result |
@@ -118,6 +126,8 @@ That is about 7.5× under the 5 s GO line and 15× under the 10 s budget.
 | Warm reloads: max | 47.9 ms |
 
 MuJoCo caches each compiled mesh per file, and `loadSpikeScene` no longer rewrites files whose bytes are unchanged in the Emscripten file system, so repeat loads reuse the cache instead of recompiling all 18 meshes. Across the five runs after this fix the cold first load was 698.4–913.7 ms and the warm reload median 31.6–40.8 ms.
+
+**Update 2026-12-23 (mesh simplification):** the bench's `variantComparison` section now loads both models on fresh modules, 3 times each. Cold first scene load (min / median / max): web 111.6 / 120.1 / 124.9 ms against original 636.8 / 651.0 / 651.5 ms in `sim.web.json`, and web 106.3 / 107.4 / 133.0 ms against original 662.0 / 711.9 / 744.6 ms in `sim.original.json`. Warm reload median: web 11.2 and 10.7 ms, original 33.7 and 36.4 ms. These are reported, not gated, and vary between runs.
 
 ## Memory and `.delete()`
 
@@ -137,6 +147,8 @@ Heap is the size of the WebAssembly linear memory (`wasmHeapBytes`). Each cycle 
 - The heap grew by 69,140,480 B over load cycles 1–10, then stayed flat. The high-water mark is 414,580,736 B (about 415 MB).
 - The 100 load/step/delete cycles took 4.2 s in total (42 ms per cycle on average). Reset/step cycles averaged 8.18 ms.
 
+**Update 2026-12-23 (mesh simplification):** with the derived web model the heap after the first scene load is 46,989,312 B and the peak is 56,426,496 B (about 56 MB), against 345,440,256 B and 414,580,736 B for the original. Growth from cycle 10 to 100 is still 0 B for both cycle kinds (PASS). These heap figures were identical in every run; sources: `memory` and `variantComparison` in [`bench/results/sim.web.json`](../../bench/results/sim.web.json) and [`bench/results/sim.original.json`](../../bench/results/sim.original.json).
+
 **The test catches real leaks.** Leaks were injected on purpose in throwaway scripts. Leaking one `MjData` per cycle grew the heap by 1,405,747,200 B from cycle 10 to 100. Never calling `delete()` ran into the 2 GiB wasm memory limit, and the load threw "Could not allocate memory". So the 1 MB bound is meaningful even though the heap sits at a high-water mark.
 
 **Delete paths** (in `src/sim/index.ts`):
@@ -150,7 +162,7 @@ Heap is the size of the WebAssembly linear memory (`wasmHeapBytes`). Each cycle 
 
 - WebAssembly memory never shrinks, so the heap figure is a high-water mark. A leak smaller than the slack in already-grown memory would not show.
 - The load cycles are warm reloads that reuse the mesh cache, so the cold mesh-compile path is not covered by the cycle 10–100 window.
-- A peak of about 415 MB is a browser risk, especially on mid-range and mobile devices. Measure it in spike task 4.
+- A peak of about 415 MB is a browser risk, especially on mid-range and mobile devices. Measure it in spike task 4. (Update 2026-12-23: the default web model peaks at about 56 MB in Node; the browser figure is still spike task 4.)
 
 ## Determinism and relaxed SIMD
 
@@ -163,7 +175,9 @@ Heap is the size of the WebAssembly linear memory (`wasmHeapBytes`). Each cycle 
 
 **What the hash covers.** `stateHash()` hashes copies of `qpos`, `qvel`, `act` and `[time]`, in that order. It excludes `ctrl`, `qacc_warmstart` and the rest of `MjData`, so it is a snapshot of state, not proof that the whole simulator state is identical.
 
-**Platform.** All hashes were checked in Node on Windows only. Linux and macOS are pending the CI matrix, and Chromium, Firefox and WebKit are pending spike task 4.
+**Platform.** The hashes were checked in Node on Windows locally. CI on `df28f4a` passed the golden tests on ubuntu-latest and macos-latest; Chromium, Firefox and WebKit are still pending (spike task 4).
+
+**Update 2026-12-23 (mesh simplification):** the derived web model gives the same golden hashes (`5ead5bac00f8a5a2`, `d6c4008b2c70fca5`) and the same `stateHashAfterTimedRuns` (`272e3433d273c6a5`) as the original, in both committed bench runs. `test/sim/physicsEquality.test.ts` also checks bitwise that the compiled physics of the two models is equal: the model counts, body mass, inertia, `ipos` and `iquat`, type, size, position, orientation and friction of every contact geom, and the compiled vertices and faces of the 4 physics meshes.
 
 **Relaxed SIMD.** The bench decoded every instruction of every function body in the code section of `mujoco.wasm`: 7,346 functions and 2,219,356 instructions. It found 0 relaxed-SIMD opcodes (0xFD prefix, sub-opcodes 0x100–0x113) and 0 SIMD instructions of any kind. The binary has no `target_features` section. There is no relaxed-SIMD determinism risk in this build. No external tool was available to cross-check the walker, but a separate parse of the binary found no `v128` value type in any type, local or global. This holds for the pinned 4.2.0 only: `npm run bench:sim` re-scans the binary, so re-run it after any `@mujoco/mujoco` upgrade.
 
@@ -174,7 +188,7 @@ Heap is the size of the WebAssembly linear memory (`wasmHeapBytes`). Each cycle 
 - **Result: PASS.** Both are Apache-2.0, which matches the project's own license.
 - **Note 1:** the `@mujoco/mujoco` tarball ships no LICENSE file. `mujoco.wasm` also statically links third-party libraries, visible in its name section: Qhull, tinyxml2, tinyobjloader, libccd and lodepng. A bundle must ship the Apache-2.0 text plus those libraries' own notices.
 - **Note 2:** the model is derived from TheRobotStudio's SO-ARM100 repository, whose `main` branch is Apache-2.0. The license at the exact commit the model was derived from was not checked.
-- **Note 3:** decimated meshes are modified files, so Apache-2.0 §4(b) requires a prominent notice that they were changed.
+- **Note 3:** decimated meshes are modified files, so Apache-2.0 §4(b) requires a prominent notice that they were changed. (Update 2026-12-23: [`assets/so101_web/SOURCE.md`](../../assets/so101_web/SOURCE.md) is that notice for the derived web model, next to a byte-identical copy of the license.)
 
 ## Test suite impact
 
@@ -187,6 +201,8 @@ Heap is the size of the WebAssembly linear memory (`wasmHeapBytes`). Each cycle 
 
 So `test/sim` adds 1.71 s to `npm test`, against a 60 s budget. Before the mesh-cache fix it added 45–66 s, almost all of it in the 100 load/step/delete cycles.
 
+**Update 2026-12-23 (mesh simplification):** `npm test` now runs 18 files with 210 tests passed and 2 skipped. The skips are the opt-in generator spawn tests (`FIVE_DEMOS_GENERATOR_CHECK=1`); CI runs `npm run assets:web -- --check` as its own step on ubuntu-latest, windows-latest and macos-latest instead. Wall time is about 13–15 s, against 13.4–17.4 s for the 65 tests at `df28f4a` measured the same way, so the growth is about 0 s.
+
 ## Decision table
 
 The rule was set before measuring.
@@ -194,48 +210,59 @@ The rule was set before measuring.
 | Row | Rule | Measured | Verdict | Source |
 | --- | --- | --- | --- | --- |
 | Loads | Scene loads and steps 10,000 steps without error; block z stays within 5 mm of rest over 2 s with the arm idle. | Loads and steps without error. The block starts 1 mm above the table, drops onto it and settles: rest z 0.06489224 m, and the largest deviation from rest over the first 2 s is 1.108 mm (the 1 mm drop plus about 0.1 mm of contact penetration). z unchanged to 6 decimals (0.064892) after 255 simulated s. | **GO** | `test/sim/load.test.ts` (asserts ≤ 5 mm; passing); the 1.108 mm figure is from a one-off run; bench `speed.blockZStart`, `speed.blockZEnd` |
-| Size | Engine + model brotli-11 ≤ 4.0 MB → GO; 4.0–5.0 MB → CONDITIONAL GO; > 5.0 MB → state the meshes' share and whether simplification can plausibly fit the budget, else NO-GO. | 6,248,202 B brotli-11; 8,412,659 B gzip-9, which is what GitHub Pages serves. Meshes 4,871,084 B brotli (77.96%), 91% of that visual-only. Mesh cut needed to fit 5 MB: 25.62% (brotli) / 51.64% (gzip); to reach 4 MB: 46.15% / 66.78%. | **OVER BUDGET.** Not NO-GO: the meshes are almost all visual-only, so decimating them leaves the physics alone, and a ~52% cut of gzipped mesh bytes looks plausible, but decimation was NOT measured. Row outcome: **CONDITIONAL (mesh simplification and pre-compressed meshes required).** "Plausible" is a judgement, not a measurement. | bench `size.totals`, `size.meshesOnly`, `size.budget` |
+| Size | Engine + model brotli-11 ≤ 4.0 MB → GO; 4.0–5.0 MB → CONDITIONAL GO; > 5.0 MB → state the meshes' share and whether simplification can plausibly fit the budget, else NO-GO. | 6,248,202 B brotli-11; 8,412,659 B gzip-9, which is what GitHub Pages serves. Meshes 4,871,084 B brotli (77.96%), 91% of that visual-only. Mesh cut needed to fit 5 MB: 25.62% (brotli) / 51.64% (gzip); to reach 4 MB: 46.15% / 66.78%. | **OVER BUDGET.** Not NO-GO: the meshes are almost all visual-only, so decimating them leaves the physics alone, and a ~52% cut of gzipped mesh bytes looks plausible, but decimation was NOT measured. Row outcome: **CONDITIONAL (mesh simplification and pre-compressed meshes required).** "Plausible" is a judgement, not a measurement. **Update 2026-12-23:** with the derived web model (13 visual meshes simplified, every mesh pre-gzipped), engine + model is 2,187,228 B on the wire (engine 1,800,265 + model 386,963); the original is 19,214,171 B on Pages. Row outcome now: **GO** (≤ 4.0 MB). CONDITIONAL above is the task-1 outcome, kept as history. | bench `size.totals`, `size.meshesOnly`, `size.budget`; update: `size.totals` and `size.budget` in `bench/results/sim.web.json` and `sim.original.json` |
 | Speed | Projected physics time for 20 × 10 s rollouts ≤ 5 s → GO; 5–10 s → CONDITIONAL GO (workers); > 10 s → NO-GO candidate. | 0.668 s at the median (0.599 s at the min), about 7.5× under the GO line. Range across runs after the mesh-cache fix 0.647–0.785 s. | **GO.** The worker fallback is not needed for speed. | bench `speed.projection` |
-| Memory | Heap growth from cycle 10 to 100 ≤ 1 MB with `delete()` called → PASS. | 0 B for load/step/delete cycles; 0 B for reset/step cycles. | **PASS** | bench `memory.loadCycles.growth10to100`, `memory.resetCycles.growth10to100` |
-| Determinism | Two scenes in one process, and a fresh process, give the same `stateHash` → PASS. Flag relaxed SIMD if present. | Goldens match for two scenes in one process; `272e3433d273c6a5` in every fresh bench process. 0 relaxed-SIMD opcodes. | **PASS** (Node on Windows only) | `test/sim/determinism.test.ts`; bench `speed.stateHashAfterTimedRuns`, `relaxedSimd` |
+| Memory | Heap growth from cycle 10 to 100 ≤ 1 MB with `delete()` called → PASS. | 0 B for load/step/delete cycles; 0 B for reset/step cycles. Update 2026-12-23: still 0 B and 0 B with the web model, whose peak heap is 56,426,496 B against 414,580,736 B for the original. | **PASS** | bench `memory.loadCycles.growth10to100`, `memory.resetCycles.growth10to100` |
+| Determinism | Two scenes in one process, and a fresh process, give the same `stateHash` → PASS. Flag relaxed SIMD if present. | Goldens match for two scenes in one process; `272e3433d273c6a5` in every fresh bench process. 0 relaxed-SIMD opcodes. Update 2026-12-23: the same hashes with the web model. | **PASS** (Node on Windows locally; CI on `df28f4a` passed the golden tests on ubuntu-latest and macos-latest; browsers pending, spike task 4) | `test/sim/determinism.test.ts`; bench `speed.stateHashAfterTimedRuns`, `relaxedSimd` |
 | License | SO-101 model and `@mujoco/mujoco` both Apache-2.0, or compatible terms recorded for any stated asset exception → PASS. | Both Apache-2.0; no asset exception stated; no NOTICE upstream. `mujoco.wasm` statically links Qhull, tinyxml2, tinyobjloader, libccd and lodepng, whose notices must ship with it. | **PASS** (with the three notes above) | `assets/so101/LICENSE`, `assets/so101/README.md`, `@mujoco/mujoco` `package.json`, `package-lock.json` |
 
-**Overall verdict: CONDITIONAL. MuJoCo holds, subject to mesh simplification.** Every row except size is GO or PASS, and the size row is conditional on cutting mesh bytes by at least 51.64% of their gzip size on GitHub Pages (25.62% if brotli were served), with the meshes shipped pre-compressed. This is not a plain "MuJoCo HOLDS", and it is not "FALL BACK TO RAPIER".
+**Overall verdict (updated 2026-12-23): GO. MuJoCo holds.** Every row is GO or PASS. Size is now GO through the derived web model: 2,187,228 B on the wire against the 4,000,000 B GO line, with the physics unchanged (see [mesh-simplification.md](mesh-simplification.md)). Browser numbers are still pending (spike task 4), and a human visual check of the simplified arm is still open (Follow-up 9).
+
+At task 1 the overall verdict was **CONDITIONAL. MuJoCo holds, subject to mesh simplification.** Every row except size was GO or PASS, and the size row was conditional on cutting mesh bytes by at least 51.64% of their gzip size on GitHub Pages (25.62% if brotli were served), with the meshes shipped pre-compressed. That was not a plain "MuJoCo HOLDS", and it was not "FALL BACK TO RAPIER".
 
 ## Not measured
 
 - Browser numbers: Chromium, Firefox and WebKit load time, step speed, peak heap and 60 fps rendering. These are spike task 4.
-- Mesh decimation or simplification results.
+- Mesh decimation or simplification results. (Update 2026-12-23: now measured; see [mesh-simplification.md](mesh-simplification.md).)
+- A human visual check of the simplified arm. No renderer exists yet (spike task 4).
 - Network transfer time for the first load. Only compressed byte counts were measured.
-- Other operating systems, CI runners and browser engines (Chromium, Firefox, WebKit), for the bench and for the golden hashes.
+- Other operating systems, CI runners and browser engines (Chromium, Firefox, WebKit), for the bench and for the golden hashes. (Correction: CI on `df28f4a` passed the golden tests on ubuntu-latest and macos-latest. The bench and the browsers are still not measured there.)
+- Byte identity of the `npm run assets:web` outputs on Linux and macOS. The generator has only run on Windows so far; the new CI step `npm run assets:web -- --check` will check it.
 - The Content-Encoding the real deploy serves for `.wasm` and mesh files, beyond the GitHub Pages spot checks above.
-- GitHub Actions execution of the new report-only `sim-bench` job.
+- GitHub runner timings for the `sim-bench` job (size is gated there; speed is report-only).
 
 ## Follow-ups
 
-1. **Browser measurement (spike task 4).** Load time, step speed and 60 fps rendering in Chromium, Firefox and WebKit, plus the peak heap (about 415 MB in Node) on mid-range and mobile devices, and the Content-Encoding the deploy actually serves for `.wasm` and meshes.
-2. **Mesh simplification.** Cut the gzipped mesh bytes by at least 51.6% to fit 5 MB, or 66.8% to reach the 4 MB GO line (25.6% / 46.2% if brotli were served), and ship them pre-compressed. Stop loading the unused `moving_jaw_so101_gripper_v1.stl`. Record the change as Apache-2.0 §4(b) requires. Re-measure with `npm run bench:sim` and confirm the golden hashes are unchanged.
-3. **Cross-OS golden hashes.** Confirm `5ead5bac00f8a5a2` and `d6c4008b2c70fca5` on Linux and macOS through the CI matrix, and in Chromium, Firefox and WebKit (spike task 4).
+1. **Browser measurement (spike task 4).** Load time, step speed and 60 fps rendering in Chromium, Firefox and WebKit, plus the peak heap (about 56 MB in Node for the default web model; about 415 MB for the original) on mid-range and mobile devices, and the Content-Encoding the deploy actually serves for `.wasm` and the `.gz` meshes.
+2. **Mesh simplification. DONE (2026-12-23).** The 13 visual-only meshes are simplified within 0.5 mm / 0.1 mm, every mesh ships pre-gzipped, the unused mesh is gone, `assets/so101_web/SOURCE.md` records the changes as Apache-2.0 §4(b) requires, and engine + model is 2,187,228 B on the wire (GO) with the golden hashes unchanged. See [mesh-simplification.md](mesh-simplification.md).
+3. **Cross-OS golden hashes.** CI on `df28f4a` passed the golden tests (`5ead5bac00f8a5a2`, `d6c4008b2c70fca5`) on ubuntu-latest and macos-latest. Still open: Chromium, Firefox and WebKit (spike task 4), and byte identity of the `npm run assets:web` outputs on Linux and macOS, which waits for the first CI run with the new `npm run assets:web -- --check` step.
 4. **Engine license text.** Bundle the Apache-2.0 text and the Qhull, tinyxml2, tinyobjloader, libccd and lodepng notices with the `@mujoco/mujoco` files, since its tarball has no LICENSE file.
-5. **CI calibration.** Calibrate the report-only `sim-bench` job against GitHub runner speed before it enforces `--check`.
+5. **CI calibration.** The `sim-bench` job gates size with `--check-size`. Calibrate its speed against GitHub runner speed before it enforces the speed gate with `--check`.
 6. **Upstream license.** SO-ARM100's `main` branch is Apache-2.0; confirm it at the commit the model was derived from.
 7. **Workers.** On current numbers the worker fallback is not needed for speed. Revisit if browser numbers or a real grasping scene change that.
-8. **Physics-only model (idea, not measured).** Loading a model without the visual meshes, with the renderer loading those separately, could cut the 700 ms cold compile and possibly the 345–415 MB heap.
+8. **Physics-only model (idea, not built).** Loading a model without the visual meshes, with the renderer loading those separately, could cut the cold compile and the heap further. Update 2026-12-23: the simplified web model already cut them. Cold first load (median of 3) is 120.1 ms web against 651.0 ms original in `sim.web.json` (107.4 against 711.9 ms in `sim.original.json`); heap after the first load is 46,989,312 B against 345,440,256 B, and the peak 56,426,496 B against 414,580,736 B. The physics-only model is still not built.
+9. **Human visual check of the simplified arm (open).** Look at the web model in a renderer (spike task 4) next to the original. The deviation metric measures distance only and cannot see face orientation; a heuristic flags about 20 of the 23,514 simplified faces (about 13 mm² in total) as folded relative to the original (a reviewer's one-off scratch script, not committed: it compared each derived face's normal with the normal of the nearest original triangle, so the counts are approximate and cannot be reproduced from the repo). Do not change the meshes until a renderer shows a defect.
 
 ## How to reproduce
 
 ```sh
 npm ci
-npm run bench:sim             # prints one JSON report to stdout (about a minute)
-npm run bench:sim -- --check  # same, but exits 1 if the projection exceeds the 5 s GO line by more than 20%
+npm run bench:sim                   # prints one JSON report to stdout, for the default web model
+npm run bench:sim -- --check        # same, but exits 1 if the projection exceeds the 5 s GO line by more than 20%,
+                                    #   or if engine + model wire bytes exceed 5,000,000 B
+npm run bench:sim -- --check-size   # the size gate only
+npm run bench:sim -- --original     # measure the original (task-1) model instead
+npm run bench:sim -- --out <file>   # also write the JSON, with provenance, to <file>
+npm run assets:web                  # regenerate assets/so101_web/ and the web scene from the originals
+npm run assets:web -- --check       # regenerate in memory; exit 1 if any committed output differs
 npm test
 ```
 
-Progress lines go to stderr. Add `--silent` (`npm run --silent bench:sim`) to keep npm's banner lines out of stdout.
+The flags combine, for example `--original --check --out <file>`. Since the mesh simplification the default scene is the web variant (`assets/scenes/so101_block_web.xml`); the task-1 measurements in this document used the original scene, which `--original` selects. Progress lines go to stderr. Add `--silent` (`npm run --silent bench:sim`) to keep npm's banner lines out of stdout.
 
 ## Appendix A: raw bench output
 
-The complete stdout of the canonical run (`npm run --silent bench:sim -- --check`, 2026-12-23T03:24:02.334Z), copied verbatim.
+The complete stdout of the canonical run (`npm run --silent bench:sim -- --check`, 2026-12-23T03:24:02.334Z), copied verbatim. This is the historical task-1 run of the original model, made before the bench gained the web variant and the wire-byte metric. The current runs are [`bench/results/sim.web.json`](../../bench/results/sim.web.json) and [`bench/results/sim.original.json`](../../bench/results/sim.original.json).
 
 ```json
 {

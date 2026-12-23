@@ -39,7 +39,8 @@ const LOAD_TIMEOUT_MS = 60_000;
 /**
  * loadSpikeScene() leaves unchanged files alone in the Emscripten FS, so
  * MuJoCo's per-file mesh cache is reused: only the first load in this file is
- * cold (about 0.7-0.9 s of mesh compilation); later loads are warm (tens of
+ * cold (about 0.7-0.9 s for the 18 original meshes, about 0.13 s for the 17
+ * web meshes, the default here); later loads are warm (tens of
  * ms). 100 load/step/delete cycles at 500 steps took about 6 s on the dev
  * laptop (i7-11800H, Node 22). 120 s is headroom for slow CI runners, not an
  * expected duration.

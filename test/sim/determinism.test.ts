@@ -21,7 +21,8 @@ const GOLDEN_1000_STEP_HASH = "d6c4008b2c70fca5";
 
 /**
  * Small fixed ctrl targets (rad), well inside each actuator's ctrlrange in
- * assets/so101/so101.xml: shoulder_pan ±1.91986, shoulder_lift ±1.74533,
+ * assets/so101/so101.xml (unchanged in assets/so101_web/so101.xml, the
+ * default "web" model loaded here): shoulder_pan ±1.91986, shoulder_lift ±1.74533,
  * elbow_flex ±1.69, wrist_flex ±1.65806, wrist_roll [-2.74385, 2.84121],
  * gripper [-0.17453, 1.74533].
  */
@@ -30,7 +31,8 @@ const CTRL_B = [-0.1, 0.1, -0.1, 0.2, -0.1, 0.4];
 
 /**
  * Headroom for slow CI runners. Only the first scene load in this file is cold
- * (about 0.7-0.9 s of mesh compilation); the whole file ran in about 1.4 s on
+ * (about 0.7-0.9 s for the 18 original meshes, about 0.13 s for the 17 web
+ * meshes, the default here); the whole file ran in about 1.4 s on
  * the dev laptop.
  */
 const LOAD_TIMEOUT_MS = 60_000;

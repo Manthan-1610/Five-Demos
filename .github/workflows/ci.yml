@@ -30,6 +30,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The derived web model (gzip meshes, XML, SOURCE.md, LICENSE) must be
+      # byte-identical on every OS: regenerate it in memory and fail if any
+      # committed output under assets/so101_web/ or the web scene differs.
+      - name: Regenerate web assets and diff (cross-OS determinism)
+        run: npm run assets:web -- --check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -51,7 +56,7 @@ jobs:
       - run: npm run bench
 
   sim-bench:
-    name: Physics spike (report only)
+    name: Physics spike (size gated, speed report only)
     runs-on: ubuntu-latest
     needs: core
     timeout-minutes: 10
@@ -62,10 +67,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Report-only until the shared runner's speed is calibrated against the
-      # physics budget (20 rollouts x 10 s simulated: physics-only target <= 5 s,
-      # budget 10 s); then switch to `npm run bench:sim -- --check`.
-      - run: npm run bench:sim
+      # Gates size only: --check-size fails if engine + model bytes on the wire
+      # exceed the 5 MB first-load budget (sizes are deterministic). Speed stays
+      # report-only until the shared runner is calibrated against the physics
+      # budget (20 rollouts x 10 s simulated: target <= 5 s, budget 10 s); then
+      # switch to --check, which gates both.
+      - run: npm run bench:sim -- --check-size
 
   # Cross-browser determinism (Chromium, Firefox, WebKit via Playwright) is
   # added with spike task 4, once there is browser code to run.

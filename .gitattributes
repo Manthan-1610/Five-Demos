@@ -2,3 +2,4 @@
 *.png binary
 *.stl binary
 *.obj binary
+*.gz binary

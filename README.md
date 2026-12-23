@@ -16,12 +16,17 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `test/` | Unit tests, including a gradient check, determinism tests and golden hashes. |
 | `test/fixtures/planarTask.ts` | A toy 2D pick-and-place task that stands in for the real physics simulation until it exists. |
 | `bench/train.bench.ts` | The training-time benchmark. |
-| `src/sim/` | A deterministic, platform-neutral wrapper around the official `@mujoco/mujoco` WebAssembly build. It loads the spike scene. `nodeAssets.ts` is Node-only file loading. |
-| `assets/so101/` | The MuJoCo Menagerie SO-101 arm, vendored unmodified at commit `79a68d4`, with its own Apache-2.0 `LICENSE` and a `SOURCE.md`. |
-| `assets/scenes/so101_block.xml` | The spike scene: the arm, a table and a 3 cm block. |
-| `test/sim/` | Physics spike tests: loading, settling, determinism goldens, memory and license. |
+| `src/sim/` | A deterministic, platform-neutral wrapper around the official `@mujoco/mujoco` WebAssembly build. It loads the spike scene in two variants: `"web"` (the default) and `"original"`. `nodeAssets.ts` is the Node-only file loading; it gunzips the web model's `.gz` files before handing decoded bytes to `index.ts`. See [src/sim/README.md](src/sim/README.md). |
+| `assets/so101/` | The MuJoCo Menagerie SO-101 arm, vendored unmodified at commit `79a68d4`, with its own Apache-2.0 `LICENSE` and a `SOURCE.md`. Still loadable as the `"original"` variant. |
+| `assets/so101_web/` | The derived web model: a **modified** copy of `assets/so101/` with simplified visual meshes, shipped as `.gz` files. It has its own byte-identical `LICENSE` and a `SOURCE.md` that records every change (Apache-2.0 §4(b)). Generated; do not edit by hand. |
+| `assets/scenes/so101_block.xml` | The original spike scene: the arm, a table and a 3 cm block. Unmodified; the `"original"` variant. |
+| `assets/scenes/so101_block_web.xml` | The default (`"web"`) spike scene. Identical to `so101_block.xml` except that it includes `../so101_web/so101.xml`, sets `meshdir` to `../so101_web/assets`, and its header comment says it uses the modified copy (comments do not reach MuJoCo). Generated. |
+| `scripts/` | `build-web-assets.ts` (with helpers in `scripts/lib/`) regenerates `assets/so101_web/` and the web scene from the unmodified originals. Run it with `npm run assets:web`. |
+| `test/sim/` | Physics spike tests: loading, settling, determinism goldens, memory, license, the web model, compiled-physics equality between the two variants, and the generator's outputs. |
 | `bench/sim.bench.ts` | Physics spike measurements: size, speed, memory and relaxed SIMD. |
+| `bench/results/` | Committed bench JSON: [sim.web.json](bench/results/sim.web.json) and [sim.original.json](bench/results/sim.original.json). |
 | `docs/spike/task1-mujoco.md` | The full record of spike task 1. |
+| `docs/spike/mesh-simplification.md` | The full record of the mesh simplification: method, error bound, per-mesh table and determinism. |
 
 ## Commands
 
@@ -31,7 +36,13 @@ npm test            # unit tests
 npm run lint        # includes the determinism lint rules for src/core and src/sim
 npm run typecheck
 npm run bench       # time training on 2,500 samples; add -- --check to enforce the budget
-npm run bench:sim   # physics spike: size, speed and memory as JSON (about a minute); add -- --check to enforce the speed rule
+npm run bench:sim   # physics spike on the web model: size, speed and memory as JSON (about 25 s)
+                    #   -- --check       exit 1 if the speed rule fails or engine + model wire bytes exceed 5,000,000
+                    #   -- --check-size  the size gate only
+                    #   -- --original    measure the original model instead
+                    #   -- --out <file>  also write the JSON, with provenance, to <file>
+npm run assets:web  # regenerate assets/so101_web/ and the web scene from the originals (about 20 s);
+                    #   add -- --check to regenerate in memory and exit 1 if any committed file differs
 npm run lesson      # re-run the toy-task success table below (about a minute)
 ```
 
@@ -50,23 +61,26 @@ The same lint rules apply to `src/sim`. MuJoCo's own maths runs inside its WebAs
 
 ## Spike results: physics engine (task 1)
 
-The spike tested the official `@mujoco/mujoco` 4.2.0 single-threaded build with the SO-101 arm, in Node. Measured on 2026-12-22 (2026-12-23 03:24 UTC) on a Windows 11 laptop (Intel Core i7-11800H) in Node 22.17.1, with `npm run bench:sim -- --check`.
+The spike tested the official `@mujoco/mujoco` 4.2.0 single-threaded build with the SO-101 arm, in Node, on a Windows 11 laptop (Intel Core i7-11800H) in Node 22.17.1.
+
+The table below describes the default **web** model (`assets/so101_web/`, made by the mesh simplification), with the unmodified **original** model, as measured in task 1, for comparison. The current numbers come from two committed runs on 2026-12-23: [bench/results/sim.web.json](bench/results/sim.web.json) (08:54:22 UTC, `npm run bench:sim -- --check --out bench/results/sim.web.json`, exit 0) and [bench/results/sim.original.json](bench/results/sim.original.json) (05:12:57 UTC, `npm run bench:sim -- --original --out bench/results/sim.original.json`, taken before a comment-only change to the web scene). The task-1 run was on 2026-12-22 (2026-12-23 03:24 UTC) with `npm run bench:sim -- --check`.
 
 | Measure | Result | Design-doc budget / rule | Verdict |
 | --- | --- | --- | --- |
-| First-load size, engine + model | **6.25 MB** brotli (6,248,202 bytes); **8.41 MB** gzip, which is what GitHub Pages serves. Meshes are 4.87 MB brotli, 91% of that visual-only; the engine is 1.37 MB. | under 5 MB; GO at 4 MB or less | **Over budget.** CONDITIONAL: on gzip the meshes need about a 52% cut to fit, or 67% to reach GO, and must ship pre-compressed because Pages does not compress `.stl`. |
+| First-load size, engine + model, in bytes on the wire | **Web: 2,187,228 B** (2.19 MB): engine 1,800,265 + model 386,963 (382,712 of pre-gzipped meshes + 4,251 of XML at gzip-9). Brotli-11 of the files that are not pre-compressed is 1,377,155 B, for reference only: GitHub Pages never serves brotli. **Original: 19,214,171 B** on Pages, which serves `.stl` uncompressed; 8,412,659 B if every file were gzipped, 6,248,202 B with brotli (the task-1 figures). | under 5 MB; GO at 4 MB or less | **GO** for the web model (it also meets the 1.2 MB stretch target for the model alone). Task 1 was over budget and CONDITIONAL on mesh simplification. |
 | Scene loads and the block settles | Steps without error. The block drops 1 mm onto the table and settles; its largest deviation from rest in the first 2 s is 1.1 mm. | within 5 mm | GO |
-| Physics speed | 16.7 µs/step median (59,871 steps/s, about 299× real time). 20 rollouts × 10 s simulated project to **0.668 s** of physics. Idle arm and block at rest, so a physics-only lower bound without grasp contacts, IK or policy inference. | 20 rollouts under 10 s; GO at 5 s or less | GO |
-| Memory, 100 load/step/delete cycles | 0 bytes of heap growth from cycle 10 to 100 (also 0 for 100 reset cycles). Peak heap about 415 MB in Node, a risk on mid-range and mobile browsers. | at most 1 MB growth | PASS |
-| Determinism and relaxed SIMD | Golden state hashes match; no relaxed-SIMD instructions in `mujoco.wasm` | same hash every run | PASS (Node on Windows only so far) |
-| License | SO-101 model and `@mujoco/mujoco` are both Apache-2.0 | compatible terms | PASS |
+| Physics speed | Web run: 15.7 µs/step median (63,880 steps/s, about 319× real time); 20 rollouts × 10 s simulated project to **0.626 s** of physics. Original run: 0.679 s; task 1: 0.668 s. Idle arm and block at rest, so a physics-only lower bound without grasp contacts, IK or policy inference. Varies from run to run. | 20 rollouts under 10 s; GO at 5 s or less | GO |
+| Memory, 100 load/step/delete cycles | 0 bytes of heap growth from cycle 10 to 100 (also 0 for 100 reset cycles), for both models. Peak heap in Node: **web 56,426,496 B (about 56 MB)**, against 414,580,736 B (about 415 MB) for the original. | at most 1 MB growth | PASS |
+| Cold first scene load (fresh module, all meshes compiled; min / median / max of 3) | Web 111.6 / 120.1 / 124.9 ms; original 636.8 / 651.0 / 651.5 ms (from `sim.web.json`; `sim.original.json` has web 106.3 / 107.4 / 133.0 ms and original 662.0 / 711.9 / 744.6 ms). Varies from run to run. | none (reported, not gated) | |
+| Determinism and relaxed SIMD | Golden state hashes match, and are the same for the web and original models; no relaxed-SIMD instructions in `mujoco.wasm` | same hash every run | PASS: Node on Windows; CI on `df28f4a` passed the golden tests on ubuntu-latest and macos-latest. Browsers pending (spike task 4). |
+| License | SO-101 model and `@mujoco/mujoco` are both Apache-2.0; the web model is a modified derivative with its own notice | compatible terms | PASS |
 | Browser load, speed, peak heap and 60 fps rendering | not measured | | spike task 4 |
 
-**Verdict: CONDITIONAL. MuJoCo holds, subject to mesh simplification.** Speed, memory and determinism are fine, but the arm's meshes are 78% of the compressed download and push it over the 5 MB budget. Almost all of those bytes are visual-only, so simplifying them leaves the physics alone, and a different engine would not shrink them. Mesh simplification itself was not measured.
+**Verdict: GO. MuJoCo holds.** Mesh simplification brought engine + model to 2,187,228 B on the wire, under the 4 MB GO line, with the physics unchanged: the golden state hashes are identical for both models, and a compiled-physics equality test passes bitwise on body masses and inertias, every contact geom and the 4 physics meshes. Only the 13 visual-only meshes were simplified, within a sampled 0.5 mm maximum and 0.1 mm mean deviation per mesh. At task 1 the verdict was CONDITIONAL, subject to exactly this simplification. Everything is still measured in Node only; browser numbers are spike task 4. A human visual check of the simplified arm is still open, because no renderer exists yet.
 
-The tests in `test/sim/` add about 1.7 s to `npm test`.
+`npm test` now runs 18 files with 210 tests passed and 2 skipped (the opt-in generator spawn tests, enabled with `FIVE_DEMOS_GENERATOR_CHECK=1`), in about 13–15 s, against 13.4–17.4 s for the 65 tests at `df28f4a`. CI also runs `npm run assets:web -- --check` as its own step on ubuntu-latest, windows-latest and macos-latest.
 
-See [docs/spike/task1-mujoco.md](docs/spike/task1-mujoco.md) for the per-file tables, the decision table, caveats and the raw JSON.
+See [docs/spike/task1-mujoco.md](docs/spike/task1-mujoco.md) for the per-file tables, the decision table, caveats and the raw task-1 JSON, and [docs/spike/mesh-simplification.md](docs/spike/mesh-simplification.md) for how the meshes were shrunk, the per-mesh table and the determinism checks.
 
 ## Spike results: training core (task 3)
 
@@ -105,4 +119,4 @@ These numbers come from a toy 2D pick-and-place task, not the real physics simul
 
 Apache 2.0. See [LICENSE](LICENSE).
 
-The SO-101 model in `assets/so101/` comes from MuJoCo Menagerie. It is Apache-2.0 and keeps its own license in [assets/so101/LICENSE](assets/so101/LICENSE). `@mujoco/mujoco` is also Apache-2.0. Its npm package ships no LICENSE file, and `mujoco.wasm` bundles third-party libraries (Qhull, tinyxml2, tinyobjloader, libccd, lodepng), so a browser bundle must include the Apache-2.0 text and their notices.
+The SO-101 model in `assets/so101/` comes from MuJoCo Menagerie. It is Apache-2.0 and keeps its own license in [assets/so101/LICENSE](assets/so101/LICENSE). `assets/so101_web/` is a modified derivative of it, also under Apache-2.0, with its own copy of the license and a [SOURCE.md](assets/so101_web/SOURCE.md) that states which files were changed and how. `@mujoco/mujoco` is also Apache-2.0. Its npm package ships no LICENSE file, and `mujoco.wasm` bundles third-party libraries (Qhull, tinyxml2, tinyobjloader, libccd, lodepng), so a browser bundle must include the Apache-2.0 text and their notices.
