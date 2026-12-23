@@ -50,5 +50,22 @@ jobs:
       # budget; then switch to `npm run bench -- --check` (fails at budget + 20%).
       - run: npm run bench
 
+  sim-bench:
+    name: Physics spike (report only)
+    runs-on: ubuntu-latest
+    needs: core
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Report-only until the shared runner's speed is calibrated against the
+      # physics budget (20 rollouts x 10 s simulated: physics-only target <= 5 s,
+      # budget 10 s); then switch to `npm run bench:sim -- --check`.
+      - run: npm run bench:sim
+
   # Cross-browser determinism (Chromium, Firefox, WebKit via Playwright) is
   # added with spike task 4, once there is browser code to run.

@@ -3,10 +3,12 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 /**
- * Determinism rules for the shared core (design doc, "Determinism rules for
- * the core"): one seeded generator, no wall-clock time, and no Math functions
- * whose results may differ between JavaScript engines. Use src/core/rng.ts
- * and src/core/detmath.ts instead.
+ * Determinism rules for the shared core and the simulation, src/core and
+ * src/sim (design doc, "Determinism rules for the core"): one seeded
+ * generator, no wall-clock time, and no Math functions whose results may
+ * differ between JavaScript engines. Use src/core/rng.ts and
+ * src/core/detmath.ts instead. Code that needs the clock (benchmarks) lives
+ * outside src/, in bench/.
  *
  * Still allowed: abs, min, max, floor, ceil, round, trunc, sign, imul,
  * fround, clz32, whose results the ECMAScript spec defines exactly, and sqrt,
@@ -29,23 +31,23 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["src/core/**/*.ts"],
+    files: ["src/core/**/*.ts", "src/sim/**/*.ts"],
     rules: {
       "no-restricted-properties": [
         "error",
         ...NON_DETERMINISTIC_MATH.map((property) => ({
           object: "Math",
           property,
-          message: `Math.${property} is banned in core code: results may differ between engines or depend on hidden state. Use Rng (rng.ts) or detmath.ts.`,
+          message: `Math.${property} is banned in core/sim code: results may differ between engines or depend on hidden state. Use Rng (rng.ts) or detmath.ts.`,
         })),
-        { object: "Date", property: "now", message: "No wall-clock time in core code." },
-        { object: "performance", property: "now", message: "No wall-clock time in core code." },
+        { object: "Date", property: "now", message: "No wall-clock time in core/sim code." },
+        { object: "performance", property: "now", message: "No wall-clock time in core/sim code." },
       ],
       "no-restricted-globals": [
         "error",
-        { name: "Date", message: "No wall-clock time in core code." },
-        { name: "performance", message: "No wall-clock time in core code." },
-        { name: "crypto", message: "Use the seeded Rng in core code." },
+        { name: "Date", message: "No wall-clock time in core/sim code." },
+        { name: "performance", message: "No wall-clock time in core/sim code." },
+        { name: "crypto", message: "Use the seeded Rng in core/sim code." },
       ],
       "no-restricted-syntax": [
         "error",
