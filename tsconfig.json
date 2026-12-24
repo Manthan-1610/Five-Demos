@@ -14,5 +14,5 @@
     "types": ["node"]
   },
   "include": ["src", "test", "bench", "scripts", "vite.config.ts"],
-  "exclude": ["src/web", "e2e", "bench/frames.ts", "playwright.config.ts"]
+  "exclude": ["src/web", "e2e", "bench/frames.ts", "bench/browsers.ts", "bench/web/compareArmPage.ts", "playwright.config.ts"]
 }

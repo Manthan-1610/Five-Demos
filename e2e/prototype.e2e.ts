@@ -1,7 +1,8 @@
 /**
- * QA (spike task 2): Playwright smoke/e2e of the mouse-control prototype,
- * Chromium only, against the BUILT site (`npm run build` + `vite preview`,
- * see playwright.config.ts). Run with `npm run e2e`.
+ * Playwright smoke/e2e of the mouse-control prototype against the BUILT site
+ * (`npm run build` + `vite preview`, see playwright.config.ts). `npm run e2e`
+ * runs it in Chromium, `npm run e2e:browsers` in Firefox and in Playwright's
+ * WebKit, which is not Safari.
  *
  * Contract under test: src/web/README.md (data-testid values,
  * window.__fiveDemos) and src/sim/README.md (Prototype API). Inputs are real
@@ -60,14 +61,17 @@ test("loads: status ready, worker running, canvas shows a non-uniform image", as
   expect(s1.tick).toBeGreaterThan(s0.tick);
 
   // Pixels: screenshot the canvas element (never read the WebGL buffer directly)
-  // and decode the PNG in the page with createImageBitmap + OffscreenCanvas.
+  // and decode the PNG in the page with createImageBitmap and a 2D canvas
+  // (a canvas element: Playwright's WebKit on Windows has no OffscreenCanvas).
   const png = await page.getByTestId("scene").screenshot();
   const stats = await page.evaluate(async (b64) => {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
     const ctx = c.getContext("2d");
     if (ctx === null) throw new Error("no 2d context");
     ctx.drawImage(bmp, 0, 0);

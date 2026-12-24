@@ -19,12 +19,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "e2e": "npm run build && playwright test",
+    "e2e": "npm run build && playwright test --project=chromium",
+    "e2e:browsers": "npm run build && playwright test --project=firefox --project=webkit",
     "divergence": "tsx scripts/divergence.ts",
     "route-shapes": "tsx scripts/route-shapes.ts",
     "bench:proto": "tsx bench/prototype.bench.ts",
     "size:web": "tsx bench/web-size.ts",
     "bench:frames": "tsx bench/frames.ts",
+    "bench:browsers": "tsx bench/browsers.ts",
+    "check:delivery": "tsx scripts/check-delivery.ts",
+    "compare:arm": "tsx scripts/compare-arm.ts",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "devDependencies": {

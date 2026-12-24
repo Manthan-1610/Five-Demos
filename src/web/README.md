@@ -1,4 +1,8 @@
-# src/web: mouse-control prototype (spike task 2), browser half
+# src/web: the browser pages
+
+Two pages: `index.html`, the mouse-control prototype (spike task 2, described
+first), and `selfcheck.html`, which checks determinism and measures speed in
+the browser that opens it (see "Self-check page").
 
 A Vite + Three.js page. The main thread renders and handles input only; a
 module Web Worker runs MuJoCo, IK, recording and replay through the src/sim
@@ -16,7 +20,8 @@ beyond a plain-DOM control strip.
 | `renderer.ts` | Three.js scene from `visualGeoms()` / `meshGeometry()`, pose updates, table ray-cast, camera. |
 | `input.ts` | Mouse and keyboard on the canvas, one shared code path. |
 | `hook.ts` | The read-only `window.__fiveDemos` hook. |
-| `simApi.ts` | The single import door from src/web into src/sim. |
+| `simApi.ts` | The prototype page's single import door into src/sim. |
+| `selfcheck/` | The self-check page; files listed under "Self-check page". |
 
 ## Commands
 
@@ -24,6 +29,7 @@ beyond a plain-DOM control strip.
 npm run dev       # vite dev server, http://localhost:5173/ (repo root is the server root)
 npm run build     # static site in dist/ (relative URLs, base "./")
 npm run preview   # serves dist/ on http://localhost:4173/ (strictPort: fails if 4173 is taken)
+npm run bench:browsers  # selfcheck.html in headless Chromium, Firefox and WebKit
 npm run size:web  # after build: bench/results/web-size.json; add -- --check for the 5,000,000 B gate
 npm run bench:frames  # after build: headless Chromium frame/latency bench -> bench/results/frames.headless.json
 ```
@@ -169,12 +175,85 @@ it sends a message to the worker.
 | `softwareRendering` | boolean | true for a software WebGL renderer (SwiftShader / llvmpipe): MSAA off, pixel ratio 1. |
 | `worldToClient(x, y, z)` | `[px, py]` CSS px | pure camera projection of a world point (for tests/benches); no simulation effect. |
 
+## Self-check page (`selfcheck.html`, `selfcheck/`)
+
+Open `http://localhost:4173/selfcheck.html` after `npm run build` and
+`npm run preview`. It starts on load, takes a minute or more, and ends with PASS
+or FAIL and a JSON report. Keep the tab visible and the computer idle: frame
+rate is not measured in a hidden tab. It installs nothing and requests only its
+own static files. For another laptop, serve `dist/` where that laptop can reach
+it, open the page there and copy the report.
+
+| File | Role |
+| --- | --- |
+| `selfcheck.html` (repo root) | Page shell. |
+| `report.ts` | The report format, URL parameters, golden ids, statistics, `reportFailures()` and `validateReport()`. No DOM, no Node. |
+| `expected.ts` | Expected values. The demos' final hashes are not here: they come from the served demo files. |
+| `plan.ts` | Workload sizes and names, `combinedHash()`; free of MuJoCo imports. |
+| `workloads.ts` | Training set, training, rollout workloads and their profile parts; pure, also runs in Node. |
+| `goldens.ts` | `runGoldens()`: computes and compares every golden; pure, also runs in Node. |
+| `worker.ts`, `protocol.ts` | The module worker for goldens, training, rollouts and heap, and its messages. |
+| `remote.ts` | Main-thread handle of a worker: one request at a time, with a timeout. |
+| `sections.ts` | One measuring function per section; all timing happens here, on the main thread. |
+| `livePage.ts` | The real `index.html` in a same-origin iframe: load time and frame rate. |
+| `gzipFixture.ts` | A small gzip file and the bytes it must decode to. |
+| `params.ts`, `notRun.ts`, `main.ts` | URL parameters; the "could not be measured" error; UI and section order. |
+
+| URL parameter | Meaning |
+| --- | --- |
+| `mode=full` (default) or `goldens` | `goldens` runs only the goldens and the gzip check. |
+| `sections=goldens,gzip,load,frames,training,rollouts,profile` | Runs exactly these, always in this order. `profile` runs only when named here. |
+| `repeats=<1..50>` | Timed repeats per training and rollout workload, after one excluded warm-up run (default 5). |
+
+An unknown parameter or a bad value runs nothing and ends in FAIL with the reason.
+
+What the sections do:
+
+- **goldens**: every id of `GOLDEN_IDS`, computed in a worker. Needs no WebGL. A
+  value that could not be computed is NOT RUN with a reason, which also ends in FAIL.
+- **gzip**: decodes the fixture with `gunzip()` from `gzip.ts`. Loading the page
+  does not prove this, because the preview server sends the meshes already inflated.
+- **load**: `index.html` in an iframe, from navigation to Ready (files may come from
+  the browser cache), and the WASM memory of a worker holding one prototype scene.
+- **frames**: the same iframe, 1200 x 640 CSS px. Pointer events move the arm around
+  an ellipse on the table; 2 s warm-up, then 6 s of frame intervals. The words come
+  only from `frameLabel()`: software, masked or automated runs are never a 60 fps verdict.
+- **training**: 9-64-64-3 network, 2,500 samples (`sample-same`, `sample-3left2right`,
+  then the first 168 rows again), 100 epochs. Budget 5 s.
+- **rollouts**: 20 rollouts of 500 ticks with IK, physics and the policy evaluated every
+  tick; first 1 worker, then min(4, `hardwareConcurrency`). Budget 10 s, judged on the
+  slower workload. "P" is the trained policy in closed loop. `loadPrototypeScene()`
+  accepts only the block start `BLOCK_START_XY`, so its 20 rollouts are identical. "P"
+  never closes the gripper: the arm moves above the block and hovers, so only "C"
+  contains automatic sequences and grasp contacts. "C" replays the 10 scripted demos
+  twice, then holds still. "Lifted the block" only shows that contact cost is included;
+  it says nothing about learning quality.
+- **profile**: physics only, IK + physics, policy inference only, and full, per workload.
+
+The page shows its state on `window.__selfCheck` (read-only): `done`, `progress` and
+`report` (`null` until done). `done` always becomes true: each worker request has a
+timeout, and an uncaught error ends the running section.
+
+| data-testid | Element |
+| --- | --- |
+| `selfcheck-status` | `RUNNING`, then `PASS` or `FAIL` |
+| `selfcheck-progress` | what is running now |
+| `selfcheck-failures` | one item per problem (`reportFailures()`) |
+| `golden-<id>` | one line per golden: PASS, FAIL or NOT RUN, with expected and actual on failure |
+| `section-<name>` | one line per section: DONE, FAIL or NOT RUN, with the numbers |
+| `copy-results` | button: copies the report JSON; without clipboard access it selects the text box |
+| `results-json` | read-only `<textarea>` with the report JSON |
+
 ## dist/ layout (`npm run build`)
 
 ```
 dist/index.html
+dist/selfcheck.html
 dist/bundle/index-<hash>.js        main thread (Three.js + UI)
-dist/bundle/worker-<hash>.js       module worker (MuJoCo glue + src/sim)
+dist/bundle/modulepreload-polyfill-<hash>.js   Vite helper, loaded by both pages
+dist/bundle/worker-<hash>.js       module worker (MuJoCo glue + src/sim); a second one belongs to the self-check
+dist/bundle/selfcheck-<hash>.js    self-check main thread
+dist/bundle/*.demos-<hash>.json (3), so101_block_web-<hash>.xml   files only the self-check fetches
 dist/bundle/mujoco-<hash>.wasm     MuJoCo engine
 dist/bundle/__vite-browser-external-<hash>.js  empty stand-in for Node's "module" (only imported under Node; never fetched in a browser)
 dist/.vite/manifest.json           Vite manifest (used by size:web)
@@ -198,13 +277,14 @@ import.meta.url)` keeps working.
 
 | Command | Output | What |
 | --- | --- | --- |
-| `npm run size:web [-- --check]` | `bench/results/web-size.json` | Every file in dist/ (raw + wire bytes), first-load subset from the Vite manifest + PROTOTYPE_SHIPPED_PATHS, verdict (GO <= 4,000,000 B, budget 5,000,000 B), SHA-256 identity of the 19 shipped files. `--check` exits 1 over budget, on a shipped-file mismatch or a missing first-load file. |
+| `npm run size:web [-- --check] [--out <file>]` | `bench/results/web-size.json` | Every file in dist/ (raw + wire bytes), the main page's first-load subset from the Vite manifest + PROTOTYPE_SHIPPED_PATHS, verdict (GO <= 4,000,000 B, budget 5,000,000 B), SHA-256 identity of the 19 shipped files. `--check` exits 1 over budget, on a shipped-file mismatch or a missing first-load file. |
 | `npm run bench:frames` | `bench/results/frames.headless.json` | Starts `npm run preview`, headless Chromium (SwiftShader WebGL), 10 s scripted mouse path; frame intervals, input-to-motion latency, worker tick cost, Q3 report-only target (latency median <= 50 ms). Labelled `headless Chromium, no GPU: not the 60 fps verdict`. Fails if port 4173 is already in use. |
+| `npm run bench:browsers` | `bench/results/browsers.json` | Runs `selfcheck.html` headless in Playwright's Chromium, Firefox and WebKit builds. Playwright's WebKit is not Safari. Exits 1 on a wrong golden or a broken page; an engine that cannot launch or crashes is "not run", which exits 1 only with `--require-all`. |
 
-Both record provenance: date, commit (`git rev-parse HEAD`), dirty flag
+All record provenance: date, commit (`git rev-parse HEAD`), dirty flag
 (`git status --porcelain`), Node, OS, CPU, command.
 
 ## Needs a human / real GPU
 
-Felt directness of mouse demos, 60 fps on a real GPU, and the real 5-demo
-divergence number cannot be measured headless.
+Felt directness of mouse demos and a 60 fps verdict cannot be measured
+headless. For frame rate, open `selfcheck.html` in a normal browser window.

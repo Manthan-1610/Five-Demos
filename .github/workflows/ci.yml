@@ -113,6 +113,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The Chromium smoke/e2e test now exists (job web-e2e, spike task 2).
-  # Cross-browser determinism goldens on Firefox and WebKit via Playwright
-  # are still spike task 4.
+  # The same goldens as `npm test`, computed in a Web Worker of each engine.
+  # Playwright's WebKit is not Safari. Goldens only: no timing is gated here.
+  browser-determinism:
+    name: Browser goldens (${{ matrix.browser }}, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        browser: [chromium, firefox, webkit]
+        include:
+          - os: macos-15-intel
+            browser: webkit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install ${{ matrix.browser }} for Playwright
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Builds the site itself. Exit 1 on a golden mismatch or a
+      # broken self-check page, or (--require-all) if the engine cannot run.
+      - name: Check the goldens
+        run: npm run bench:browsers -- --goldens-only --require-all --browsers ${{ matrix.browser }} --out "${{ runner.temp }}/browsers.json"

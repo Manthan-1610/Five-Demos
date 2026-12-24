@@ -1,13 +1,17 @@
 /**
- * Playwright config for the spike-task-2 smoke/e2e test (QA).
+ * Playwright config for the browser tests in e2e/.
  *
- * - Chromium only (Playwright's bundled build); Firefox/WebKit are spike task 4.
+ * - Projects: chromium runs every test; firefox and webkit run the prototype
+ *   smoke test and the self-check tests. `npm run e2e` is Chromium only;
+ *   `npm run e2e:browsers` runs firefox and webkit. The builds are the ones
+ *   Playwright bundles, headless. Playwright's WebKit is not Safari.
+ * - Install the builds once: npx playwright install chromium firefox webkit
  * - Test files are the *.e2e.ts files under e2e/, so Vitest's default include
  *   (*.test.ts / *.spec.ts) never picks them up and `npm test` stays Node-only.
  * - webServer = build + preview: `vite preview` serves dist/ on port 4173
- *   with strictPort (vite.config.ts), so nothing else (e.g. bench:frames)
- *   may hold that port while this runs. Locally an already-running preview
- *   is reused; on CI a fresh one is always started.
+ *   with strictPort (vite.config.ts), so nothing else (e.g. bench:frames or
+ *   bench:browsers) may hold that port while this runs. Locally an
+ *   already-running preview is reused; on CI a fresh one is always started.
  * - Reports: list on the console, html in playwright-report/; traces and
  *   failure screenshots in test-results/. CI (.github/workflows/ci.yml, job
  *   web-e2e) uploads both folders on failure.
@@ -16,6 +20,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}/`;
+const VIEWPORT = { width: 1280, height: 800 };
+/** What the engines other than Chromium run. */
+const CROSS_ENGINE = ["**/prototype.e2e.ts", "**/selfcheck*.e2e.ts"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -30,7 +37,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     baseURL: BASE_URL,
-    viewport: { width: 1280, height: 800 },
+    viewport: VIEWPORT,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     acceptDownloads: true,
@@ -38,7 +45,17 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+      use: { ...devices["Desktop Chrome"], viewport: VIEWPORT, deviceScaleFactor: 1 },
+    },
+    {
+      name: "firefox",
+      testMatch: CROSS_ENGINE,
+      use: { ...devices["Desktop Firefox"], viewport: VIEWPORT, deviceScaleFactor: 1 },
+    },
+    {
+      name: "webkit",
+      testMatch: CROSS_ENGINE,
+      use: { ...devices["Desktop Safari"], viewport: VIEWPORT, deviceScaleFactor: 1 },
     },
   ],
   webServer: {

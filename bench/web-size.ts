@@ -1,7 +1,8 @@
 /**
- * `npm run size:web [-- --check]` (run after `npm run build`): size of every
- * file in dist/ and of the first-load subset, written to
- * bench/results/web-size.json.
+ * `npm run size:web [-- --check] [--out <file>] [--dist <dir>]` (run after
+ * `npm run build`): size of every file in dist/ and of the main page's
+ * first-load subset, written to bench/results/web-size.json, or to --out.
+ * --dist reads another build directory (default dist/).
  *
  * - rawBytes: bytes on disk in dist/.
  * - wireBytes: gzip-9 (node:zlib level 9) for text-like files (.html, .js,
@@ -14,7 +15,8 @@
  *   PROTOTYPE_SHIPPED_PATHS: index.html, the entry chunk with its static
  *   imports and CSS, its assets (the module worker), the worker chunk with
  *   its static imports and assets (mujoco.wasm), and the 19 shipped scene
- *   files. Dynamic imports are excluded: the only one is Vite's empty
+ *   files. Only the index.html entry counts; selfcheck.html is a separate
+ *   page. Dynamic imports are excluded: the only one is Vite's empty
  *   stand-in for Node's "module", which MuJoCo's glue imports only under Node.
  * - Verdict: GO if first-load wire bytes <= 4,000,000; within budget if
  *   <= 5,000,000; else over budget.
@@ -31,11 +33,11 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { PROTOTYPE_SHIPPED_PATHS } from "../src/sim/prototypeApi.js";
+import { firstLoadFromManifest, type ManifestChunk } from "./web/firstLoad.js";
 import { provenance } from "./web/provenance.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DIST = join(ROOT, "dist");
-const OUT = "bench/results/web-size.json";
+const DEFAULT_OUT = "bench/results/web-size.json";
 const BUDGET_BYTES = 5_000_000;
 const GO_BYTES = 4_000_000;
 const TEXT_EXTENSIONS = new Set([".html", ".js", ".mjs", ".css", ".wasm", ".xml", ".json", ".md", ".txt", ".svg"]);
@@ -54,21 +56,33 @@ interface FileRow {
   firstLoad: boolean;
 }
 
-interface ManifestChunk {
-  file: string;
-  src?: string;
-  isEntry?: boolean;
-  isWorkerEntry?: boolean;
-  isWorker?: boolean;
-  imports?: string[];
-  dynamicImports?: string[];
-  css?: string[];
-  assets?: string[];
-}
-
 function fail(code: number, message: string): never {
   process.stderr.write(`size:web: ${message}\n`);
   process.exit(code);
+}
+
+interface Args {
+  readonly check: boolean;
+  /** As given on the command line, or the default. */
+  readonly out: string;
+  readonly dist: string;
+}
+
+function parseArgs(args: readonly string[]): Args {
+  let check = false;
+  let out = DEFAULT_OUT;
+  let dist = "dist";
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "--check") check = true;
+    else if (a === "--out" || a === "--dist") {
+      const value = args[++i];
+      if (value === undefined || value.startsWith("--")) fail(2, `${a} needs a path.`);
+      if (a === "--out") out = value;
+      else dist = value;
+    } else fail(2, `unknown argument "${a}" (accepted: --check, --out <file>, --dist <dir>).`);
+  }
+  return { check, out, dist };
 }
 
 function listFiles(dir: string): string[] {
@@ -77,7 +91,7 @@ function listFiles(dir: string): string[] {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
       const full = join(d, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) out.push(relative(DIST, full).split("\\").join("/"));
+      else if (entry.isFile()) out.push(relative(dir, full).split("\\").join("/"));
     }
   };
   walk(dir);
@@ -100,43 +114,14 @@ function wireOf(path: string, bytes: Buffer): { wireBytes: number; wireEncoding:
   return { wireBytes: bytes.length, wireEncoding: "none: the host serves it uncompressed" };
 }
 
-/** First-load paths from the Vite manifest (see the module comment). */
-export function firstLoadFromManifest(manifest: Record<string, ManifestChunk>, shipped: readonly string[]): string[] {
-  const byFile = new Map<string, string>();
-  for (const [key, chunk] of Object.entries(manifest)) byFile.set(chunk.file, key);
-  const out = new Set<string>(["index.html"]);
-  const seen = new Set<string>();
-  const visit = (key: string): void => {
-    if (seen.has(key)) return;
-    seen.add(key);
-    const chunk = manifest[key];
-    if (chunk === undefined) throw new Error(`manifest has no chunk "${key}"`);
-    out.add(chunk.file);
-    for (const c of chunk.css ?? []) out.add(c);
-    for (const imp of chunk.imports ?? []) visit(imp);
-    for (const asset of chunk.assets ?? []) {
-      out.add(asset);
-      const workerKey = byFile.get(asset);
-      if (workerKey !== undefined) visit(workerKey); // a worker entry: follow its imports and assets
-    }
-  };
-  const entries = Object.keys(manifest)
-    .filter((k) => manifest[k]!.isEntry === true)
-    .sort();
-  if (entries.length === 0) throw new Error("manifest has no entry chunk");
-  for (const k of entries) visit(k);
-  for (const p of shipped) out.add(p);
-  return Array.from(out).sort();
-}
-
 function sha256(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
 function main(): void {
   const args = process.argv.slice(2);
-  for (const a of args) if (a !== "--check") fail(2, `unknown argument "${a}" (only --check is accepted).`);
-  const check = args.includes("--check");
+  const { check, out: OUT, dist } = parseArgs(args);
+  const DIST = resolve(ROOT, dist);
   const manifestPath = join(DIST, ".vite", "manifest.json");
   if (!existsSync(join(DIST, "index.html")) || !existsSync(manifestPath)) {
     fail(2, "dist/index.html or dist/.vite/manifest.json is missing; run `npm run build` first.");
@@ -207,8 +192,9 @@ function main(): void {
     },
   };
 
-  mkdirSync(join(ROOT, "bench", "results"), { recursive: true });
-  writeFileSync(join(ROOT, ...OUT.split("/")), JSON.stringify(result, null, 2) + "\n");
+  const outPath = resolve(ROOT, OUT);
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, JSON.stringify(result, null, 2) + "\n");
   process.stdout.write(
     `size:web: ${rows.length} files in dist/, ${result.totals.all.wireBytes} B wire total; first load ${fl.length} files, ` +
       `${flRaw} B raw, ${flWire} B wire -> ${verdict} (budget ${BUDGET_BYTES} B, GO ${GO_BYTES} B); ` +

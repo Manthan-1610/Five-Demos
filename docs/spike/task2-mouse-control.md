@@ -328,16 +328,16 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 
 1. **The real 5-demo divergence number.** The founder's smoke test is recorded in [Founder result](#founder-result): 10 of 10 pairs divergent. The founder is not a first-time player. The real measurement is the same report run on the five non-expert testers' demos in week 2 (design doc, Risks).
 2. **Felt directness for first-time players.** The founder found the controls intuitive and grasped first time in all 5 demos. Still to check with non-experts: how much grasp aim error a person makes under the oblique camera, and whether the 0.25 m/s cursor-follow cap feels sluggish.
-3. **60 fps and true input-to-display latency on a real GPU** (spike task 4).
-4. **Other browsers:** Firefox, WebKit and browser golden hashes (spike task 4).
-5. **The `Content-Encoding` the real deploy serves** for `mujoco.wasm` and the `.gz` meshes.
-6. **Training a policy on recorded demos**, beyond the `validateDataset` check.
+3. **60 fps and true input-to-display latency on a real GPU.** (Update 2026-12-24: still open. The recorded task-4 frame runs were headless, so they give no 60 fps verdict; for that, open the self-check page in a normal window. It does not measure latency. See [task4-browsers.md](task4-browsers.md).)
+4. **Other browsers:** Firefox, WebKit and browser golden hashes. (Update 2026-12-24: now measured. The golden hashes match in Chromium, Firefox and Playwright's WebKit; real Safari is still open; see [task4-browsers.md](task4-browsers.md).)
+5. **The `Content-Encoding` the real deploy serves** for `mujoco.wasm` and the `.gz` meshes. (Update 2026-12-24: still open; `npm run check:delivery` now exists to measure it.)
+6. **Training a policy on recorded demos**, beyond the `validateDataset` check. (Update 2026-12-24: the self-check trains on the 10 scripted sample demos, for determinism and speed only. How well a policy trained on recorded demos performs is still not measured.)
 
 ## Open items
 
 - **Cursor-clamp rounding.** In `src/sim/control.ts:95-96` the clamp decides "outside" with a square root, while `inReachRegion` compares squares. A point about 1e-17 m outside the region can therefore pass unchanged. Its test is the suite's one expected fail (`test/sim/prototype/ik.test.ts:345`). Fixing it can change scripted-demo hashes, so the benches have to be regenerated in the same change.
 - **CI.** `npm run build` on all three OSes and the `web-e2e` job are added but have not yet run on GitHub Actions.
-- **Tests under load.** On a heavily loaded machine a few tests can hit their 5 s timeout.
+- **Tests under load.** On a heavily loaded machine a few tests can hit their 5 s timeout. (Update 2026-12-24: the limit is now 30 s, set in `vite.config.ts`.)
 
 ## Founder steps
 

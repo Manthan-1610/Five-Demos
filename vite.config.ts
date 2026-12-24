@@ -1,6 +1,10 @@
 /**
- * Vite config for the spike-task-2 mouse-control prototype (src/web).
+ * Vite config for the browser pages (src/web): index.html, the mouse-control
+ * prototype, and selfcheck.html, the browser self-check.
  *
+ * - Two HTML entries. Vite's small modulepreload helper then becomes a chunk
+ *   both pages load; everything else of the main page stays its own
+ *   (npm run size:web checks its first load).
  * - base "./": every URL in the built site is relative, so dist/ works from
  *   any sub-path (GitHub Pages) without special headers.
  * - Hashed bundles go to dist/bundle/ (build.assetsDir), so they never mix
@@ -15,9 +19,12 @@
  *   LICENSE, assets/so101_web/LICENSE + SOURCE.md and three.js's LICENSE
  *   (as licenses/three.LICENSE). NOTICE comes from public/NOTICE. In dev the
  *   repo root is the server root, so the same paths are served directly.
- * - preview: port 4173, strictPort (QA's Playwright webServer and
+ * - preview: port 4173, strictPort (the Playwright webServer and
  *   bench/frames.ts rely on it).
+ * - test: Vitest reads this file too. The suite runs in parallel and keeps every
+ *   CPU core busy, so a test that takes 0.1 s alone can pass Vitest's 5 s limit.
  */
+/// <reference types="vitest/config" />
 import { copyFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +76,9 @@ export default defineConfig({
     manifest: true,
     target: "es2022",
     emptyOutDir: true,
+    rolldownOptions: {
+      input: { index: resolve(ROOT, "index.html"), selfcheck: resolve(ROOT, "selfcheck.html") },
+    },
     // mujoco.wasm (~6 MB raw) is the only large asset; it is fetched by URL.
     chunkSizeWarningLimit: 1024,
   },
@@ -78,5 +88,8 @@ export default defineConfig({
   preview: {
     port: 4173,
     strictPort: true,
+  },
+  test: {
+    testTimeout: 30_000,
   },
 });

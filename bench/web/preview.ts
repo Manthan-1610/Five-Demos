@@ -62,3 +62,17 @@ export async function startPreview(cwd: string, timeoutMs = 30_000): Promise<Pre
   stop();
   throw new Error(`npm run preview did not answer on ${PREVIEW_URL} within ${timeoutMs} ms:\n${output}`);
 }
+
+/**
+ * The preview server under the literal loopback address it listens on. The
+ * name "localhost" stands for ::1 and 127.0.0.1; a browser that tries the
+ * wrong one first waits for the refused connection (about 2 s in Firefox on
+ * Windows), which would count as page load time.
+ */
+export async function literalPreviewUrl(): Promise<string> {
+  for (const host of ["[::1]", "127.0.0.1"]) {
+    const url = `http://${host}:${PREVIEW_PORT}/`;
+    if (await responds(url)) return url;
+  }
+  throw new Error(`the preview server answers on neither [::1] nor 127.0.0.1, port ${PREVIEW_PORT}`);
+}

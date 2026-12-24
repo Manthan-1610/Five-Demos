@@ -67,11 +67,11 @@ writes the bytes and what MuJoCo opens: the map key under the VFS root,
 The mesh extension (`stl`, `obj`, ...) is chosen by the generator, so no code
 here hard-codes it. Decompression lives only in the Node glue
 (`nodeAssets.ts`). `index.ts` only ever receives decoded bytes, so the MuJoCo
-mesh cache and the skip-unchanged check work on decoded bytes. A browser glue
-(spike task 4, not written yet) would fetch the same files and decode each
-`.gz` with `DecompressionStream('gzip')`, e.g.
-`await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()`,
-then call `loadSpikeScene()` with the same keys.
+mesh cache and the skip-unchanged check work on decoded bytes. The browser glue
+is `src/web/gzip.ts`: it fetches the shipped files, decodes each `.gz` with
+`DecompressionStream("gzip")` unless the browser has already inflated it, and
+returns the same keys. The prototype page uses it for `loadPrototypeScene()`,
+the self-check page (`src/web/selfcheck/`) also for `loadSpikeScene()`.
 
 ## VFS layout and the include + meshdir trick
 

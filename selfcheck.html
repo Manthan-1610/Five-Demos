@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Five Demos: browser self-check</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0 auto; max-width: 1240px; padding: 12px; font-family: system-ui, sans-serif; font-size: 14px; }
+      li { white-space: pre-line; overflow-wrap: anywhere; margin: 2px 0; }
+      [data-verdict="PASS"] > strong, output[data-verdict="PASS"] { color: #1b5e20; }
+      [data-verdict="FAIL"] > strong, output[data-verdict="FAIL"], [data-testid="selfcheck-failures"] { color: #b71c1c; }
+      [data-verdict="NOT RUN"] > strong { color: #8a4b00; }
+      output { font-size: 20px; font-weight: 700; }
+      iframe { border: 1px solid #ccc; }
+      textarea { width: 100%; height: 240px; box-sizing: border-box; font: 12px ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <h1>Browser self-check</h1>
+    <p>
+      Checks in this browser that the simulation and training give the same results, bit for bit, as recorded, and measures load, frame rate,
+      training and rollout times. It installs nothing and sends nothing: results stay on this page until you copy them. Keep this tab visible
+      and other programs idle until it finishes.
+    </p>
+    <p><output data-testid="selfcheck-status" aria-live="polite"></output> <span data-testid="selfcheck-progress"></span></p>
+    <ul data-testid="selfcheck-failures"></ul>
+    <div data-testid="page-under-test"></div>
+    <h2>Measurements</h2>
+    <ul data-testid="sections"></ul>
+    <h2>Results that must match bit for bit</h2>
+    <ul data-testid="goldens"></ul>
+    <h2>Report</h2>
+    <p><button type="button" data-testid="copy-results" disabled>Copy results</button></p>
+    <textarea data-testid="results-json" readonly aria-label="Report as JSON"></textarea>
+    <script type="module" src="./src/web/selfcheck/main.ts"></script>
+  </body>
+</html>
