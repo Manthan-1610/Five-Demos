@@ -3,9 +3,8 @@ Five Demos: mouse-control prototype (web build)
 
 This NOTICE lists the third-party software included in this web build and
 where each licence text can be found. It is copied verbatim into dist/ by
-Vite (public/NOTICE). It does not reproduce licence texts that are not
-present in this repository; where a detail below could NOT be verified
-from files on disk, it is marked [UNVERIFIED] for review.
+Vite (public/NOTICE). Texts that this build does not include yet are marked
+[MISSING]. They must be added before a public release.
 
 Files in this build
 -------------------
@@ -17,6 +16,14 @@ Files in this build
                                  changes made to it (Apache-2.0 section 4(b)).
 - licenses/three.LICENSE        MIT licence of three.js, copied verbatim from
                                  node_modules/three/LICENSE.
+- licenses/vite.LICENSE.md      MIT licence of Vite, copied verbatim from
+                                 node_modules/vite/LICENSE.md.
+- licenses/qhull.COPYING.txt, licenses/tinyxml2.LICENSE.txt,
+  licenses/tinyobjloader.LICENSE, licenses/libccd.BSD-LICENSE,
+  licenses/miniz.LICENSE
+                                 Licence texts of libraries inside mujoco.wasm,
+                                 copied verbatim from the upstream commits
+                                 named in section 3.
 
 1. Five Demos
    Licence: Apache-2.0 (see LICENSE).
@@ -29,32 +36,75 @@ Files in this build
 
 3. MuJoCo WebAssembly bindings, @mujoco/mujoco 4.2.0
    (bundle/mujoco-*.wasm and the MuJoCo glue inside the worker bundle)
-   Copyright: Google DeepMind (package.json "author": "Google DeepMind").
+   Copyright 2021-2026 DeepMind Technologies Limited.
+   Box collision code (src/engine/engine_collision_box.c): Copyright 2016
+   Svetoslav Kolev, also Apache-2.0.
    Upstream: https://github.com/google-deepmind/mujoco (directory wasm/).
    Licence: Apache-2.0 (package.json "license": "Apache-2.0"). The npm
    package ships no LICENSE or NOTICE file; the Apache-2.0 text is in
-   LICENSE. Any NOTICE file of the upstream MuJoCo repository is
-   [UNVERIFIED]: not present on disk and not reproduced here.
+   LICENSE. The upstream repository has no NOTICE file at tag 4.2.0.
 
-   mujoco.wasm statically includes third-party libraries. Their presence
-   was checked by searching mujoco.wasm for their symbol and message
-   strings (found: "qhull", "tinyxml2", "tinyobj", "lodepng"/"LodePNG",
-   "mjccd_support"). The licence names and upstream URLs below are NOT
-   taken from files on disk; their exact versions, copyright lines and
-   licence texts are [UNVERIFIED] and must be checked against the MuJoCo
-   source release (its third-party notices) before a public release:
+   mujoco.wasm statically includes the libraries below. The list and the
+   commits come from MuJoCo's own build files at tag 4.2.0 (CMakeLists.txt,
+   cmake/MujocoDependencies.cmake, cmake/third_party_deps/lodepng.cmake).
+   Names from each library were also found in mujoco.wasm. Both were checked
+   on 2026-12-24.
 
-   - Qhull           https://github.com/qhull/qhull           Qhull licence (permissive, custom) [UNVERIFIED]
-   - tinyxml2        https://github.com/leethomason/tinyxml2  zlib licence [UNVERIFIED]
-   - tinyobjloader   https://github.com/tinyobjloader/tinyobjloader  MIT licence [UNVERIFIED]
-   - libccd          https://github.com/danfis/libccd         BSD-3-Clause licence [UNVERIFIED]
-                     (the wasm string found is "mjccd_support"; that it is
-                     libccd-derived code is [UNVERIFIED])
-   - lodepng         https://github.com/lvandeve/lodepng      zlib licence [UNVERIFIED]
+   - Qhull, commit d1c2fc0caa5f644f3a0f220290d4a868c68ed4f6
+     Copyright (c) 1993-2020 C.B. Barber and The Geometry Center.
+     Licence: Qhull licence, licenses/qhull.COPYING.txt.
+     Source code: www.qhull.org and https://github.com/qhull/qhull.
+     MuJoCo's build applies its own patch to Qhull so that it compiles with
+     Emscripten: cmake/qhull-support-emscripten.patch in the MuJoCo
+     repository. Five Demos makes no further change.
+   - tinyxml2, commit e6caeae85799003f4ca74ff26ee16a789bc2af48
+     https://github.com/leethomason/tinyxml2
+     Licence: zlib, licenses/tinyxml2.LICENSE.txt.
+   - tinyobjloader, commit 2945a967c5303b2c8c14174117c45f3302591150
+     https://github.com/tinyobjloader/tinyobjloader
+     Copyright (c) 2012-2019 Syoyo Fujita and many contributors.
+     Licence: MIT, licenses/tinyobjloader.LICENSE. That file also
+     holds the ISC licence of mapbox/earcut.hpp, an optional part that
+     MuJoCo's build does not enable.
+   - libccd, commit 7931e764a19ef6b21b443376c699bbc9c6d4fba8
+     https://github.com/danfis/libccd
+     Copyright (c) 2010-2012 Daniel Fiser, Intelligent and Mobile Robotics
+     Group, Czech Technical University in Prague.
+     Licence: BSD-3-Clause, licenses/libccd.BSD-LICENSE. MuJoCo's build
+     applies cmake/ccd-support-emscripten.patch from the MuJoCo repository.
+   - miniz, commit 77d0dce8627735138c51770d1799a1ef48f2117d
+     https://github.com/richgel999/miniz
+     Copyright 2013-2014 RAD Game Tools and Valve Software.
+     Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC.
+     Licence: MIT, licenses/miniz.LICENSE.
+   - MarchingCubeCpp, commit f03a1b3ec29b1d7d865691ca8aea4f1eb2c2873d
+     https://github.com/aparis69/MarchingCubeCpp
+     Licence: public domain or MIT, at the user's choice, according to its
+     README. The repository has no licence file. Used here as public domain.
+   - lodepng, commit 7b2893e35891c0c85bee5595caafaf3c2044b409
+     https://github.com/lvandeve/lodepng
+     Copyright (c) 2005-2018 Lode Vandevenne.
+     Licence: zlib. [MISSING] licence text.
 
-   Other libraries MuJoCo may bundle were not searched for [UNVERIFIED].
+   mujoco.wasm and its JavaScript glue also contain runtime code of the
+   compiler, Emscripten (version 4.0.10 according to MuJoCo's repository;
+   https://github.com/emscripten-core/emscripten):
+
+   - Emscripten itself: MIT or University of Illinois/NCSA. [MISSING]
+     licence text.
+   - musl, the C library: MIT, with parts under other permissive terms that
+     its COPYRIGHT file lists. [MISSING] licence text.
+   - libc++, libc++abi and other LLVM runtime libraries: Apache-2.0 with
+     LLVM Exceptions. [MISSING] licence text.
 
 4. three.js 0.188.0 (bundled into the main JS bundle)
    Upstream: https://github.com/mrdoob/three.js
    Licence: MIT. Full text: licenses/three.LICENSE (copied verbatim from
    node_modules/three/LICENSE, "Copyright © 2010-2026 three.js authors").
+
+5. Vite 8.4.5 (the build tool; the build contains its small modulepreload
+   helper, bundle/modulepreload-polyfill-*.js)
+   Upstream: https://github.com/vitejs/vite
+   Copyright (c) 2019-present, VoidZero Inc. and Vite contributors.
+   Licence: MIT. Full text: licenses/vite.LICENSE.md. The rest of that file
+   covers code inside the build tool, which this build does not contain.

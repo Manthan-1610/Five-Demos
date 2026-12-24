@@ -20,7 +20,7 @@ import { TIMEOUT_MS } from "./helpersSim.js";
  * startDemo(), cursor targets outside the reach region are ignored until one
  * lands inside it, or a movement key is pressed.
  *
- * Why: in the founder's 5 demos the cursor entered the canvas from the Start
+ * Why: in the founder's first 5 demos the cursor entered the canvas from the Start
  * demo button. Its first table-plane point lay about 1 m beyond the table, so
  * the clamp sent the gripper towards the region corner (0.16, 0.14) first, and
  * every recorded approach began with that detour.

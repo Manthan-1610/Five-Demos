@@ -7,10 +7,10 @@ Does the simulation and training code give the same results in every browser eng
 | Question | Answer |
 | --- | --- |
 | Q1 Same results in every engine? | **Yes.** All 32 reference values match bit for bit, inside a Web Worker, in all three engines on this Windows x64 laptop, and in [CI](#ci) on x64 Linux and an Intel Mac (WebKit only). |
-| Q2 Fast enough in a worker? | **Yes on this laptop, which is fast.** Training: slowest p95 4.60 s against 5 s (Firefox). 20 rollouts: slowest p95 1.54 s against 10 s (Firefox, 1 worker). |
+| Q2 Fast enough in a worker? | **Yes on this laptop, which is fast.** Training: slowest p95 4.60 s against 5 s (Firefox). 20 rollouts: slowest p95 1.54 s against 10 s (Firefox, 1 worker). These are headless runs; one run in a normal Edge window had a faster rollout median, 1.24 s, but a slower worst run, 2.03 s. |
 | Q3 Load, memory, gzip? | Median load to Ready 0.57 to 0.94 s on localhost. WASM memory 61,669,376 B per worker. All three engines decode gzip correctly. |
-| Q4 60 fps? | **Promising, no verdict yet.** Every recorded run was headless. In informal visible runs, 3 of 4 stayed within the frame-time limits and 1 did not. A person must open the [self-check page](#run-the-self-check-yourself) in a normal window, twice. |
-| Q5 Does the simplified arm look right? | **Needs the founder's verdict.** The images are [below](#q5-how-the-simplified-arm-looks). |
+| Q4 60 fps? | **One of two required runs meets it.** On 2026-12-24 the founder's run in a normal Edge window gave a 6.1 ms median. A second run must agree before this is a verdict. |
+| Q5 Does the simplified arm look right? | **Yes.** The founder compared the [images](#q5-how-the-simplified-arm-looks) and says the simplified arm looks correct. |
 
 - **Playwright's WebKit is not Safari.** Its results suggest what Safari may do; they do not replace a Safari test.
 - **This laptop is not the mid-range laptop the budgets name.** 'Inside budget' holds for this laptop only.
@@ -41,7 +41,7 @@ What the page does in each section is described in [src/web/README.md](../../src
 | Toy training data `1b0700036b1e2ba1` and weights `f4248fb528d709b3` | 2 | match | match | match |
 | Spike scene after loading `5ead5bac00f8a5a2` and after 1,000 steps `d6c4008b2c70fca5` | 2 | match | match | match |
 | Prototype scene at tick 0 `1808baf5708e8723` | 1 | match | match | match |
-| `finalStateHash` of every demo in the three committed demo files | 15 | match | match | match |
+| `finalStateHash` of every demo in the three demo files the self-check replays (not the 2026-12-24 founder file) | 15 | match | match | match |
 | New: weights after 100 epochs on 2,500 demo samples `868d2a40951bbee2` | 1 | match | match | match |
 | New: final states of 20 policy rollouts, combined `fb7ee9fdc84dd547` | 1 | match | match | match |
 
@@ -84,6 +84,11 @@ Source: `browsers.json` `engines[].report.rollouts`.
 - **Worker start-up is not in the table.** With 1 worker, starting it, loading MuJoCo and compiling the scene add up to 229 ms (Chromium), 304 ms (Firefox) and 397 ms (WebKit). With 4 workers started together, the slowest adds up to 351, 531 and 740 ms. This is one sample per engine (`rollouts.data.runs[].setup`).
 - **No profile was taken.** The bench profiles only an engine that misses the rollout budget.
 
+**A normal browser window.** The founder's run in Edge 159 on this laptop ([report](../../bench/results/selfcheck-i7-11800H-edge-1.json), one run of the page on 2026-12-24) stayed inside both budgets. All 32 reference values matched.
+- **Training:** median 2.97 s, slowest of 5 runs 3.03 s.
+- **20 rollouts, workload C, 1 worker:** median 1.24 s, slowest of 5 runs 2.03 s. That slowest run is above every headless one. The last two runs were the slowest; the cause is not known.
+- **With 4 workers:** 354 ms median, 373 ms slowest.
+
 ## Q3: load, memory and gzip
 
 **Answer.** The page is ready in under 1 s at the median in every engine. These loads are **localhost, cold cache, no network**, so a real visitor also waits for the [download](#delivery-size).
@@ -103,7 +108,7 @@ Source: `browsers.json` `engines[].loadToReady`, `engines[].report.load`, `engin
 
 ## Q4: frame rate
 
-**Answer.** There is no 60 fps verdict yet. All recorded runs were headless and automated, and none may be read as one. A person has to run the self-check in a visible window.
+**Answer.** There is no 60 fps verdict yet. One run in a normal, visible window meets the limits, and the rule below asks for two that agree. The runs in the table below were headless and automated, and none may be read as a verdict.
 
 | Run | Median / p95 interval | Over 25 ms | Frames | Canvas | Stored label |
 | --- | --- | ---: | ---: | --- | --- |
@@ -122,12 +127,13 @@ Source: `browsers.json` `engines[].loadToReady`, `engines[].report.load`, `engin
 Source: `browsers.json` `engines[].report.frames` and `gpuFrames`. Only summary statistics of the intervals are stored. Intervals of 6.1 ms match this laptop's 165 Hz screen.
 
 - **Informal visible runs, not in `browsers.json`:** on 2026-12-24 the page ran in a visible browser pane inside a desktop app, on the Intel GPU with the same 863 x 606 px canvas. Three of four frame tests gave a median of 6.1 ms and no interval over 25 ms. The first, just after the pane opened, gave 30.5 ms with 92% over 25 ms. It did not happen again and its cause is unknown, so do not trust a single run.
-- **The rule for a verdict:** at least two runs that agree, in a normal, visible, non-automated browser window. Each needs a renderer string that names a GPU, a median of at most 16.8 ms and at most 5% of intervals over 25 ms. The informal runs do not count: they ran in an app's browser pane, no report was kept, and one of the four missed the limits.
+- **Normal visible window, first run:** on 2026-12-24 the founder ran the full self-check in Edge 159 on this laptop. The report is [selfcheck-i7-11800H-edge-1.json](../../bench/results/selfcheck-i7-11800H-edge-1.json). The renderer is the Intel GPU, the canvas 1294 x 909 px. The median was 6.1 ms and the p95 6.2 ms; 1 interval of 961 was over 25 ms (133 ms). The page's label is 'meets 60 fps'. Whether the laptop was on mains or battery was not noted.
+- **The rule for a verdict:** at least two runs that agree, in a normal, visible, non-automated browser window. Each needs a renderer string that names a GPU, a median of at most 16.8 ms and at most 5% of intervals over 25 ms. The informal runs above do not count: they ran in an app's browser pane, no report was kept, and one of the four missed the limits.
 - **It applies to the canvas size in the report.** The real page in a large window draws more pixels, so it can be slower.
 
 ## Q5: how the simplified arm looks
 
-**Founder: does the web arm on the right look right to you? Please answer yes, no, or which image and where.** This report gives no verdict.
+**Verdict, 2026-12-24:** yes. The founder compared the images and answered that the arm on the right looks correct.
 
 Original arm on the left, simplified web arm on the right, in the same pose, camera and light.
 
@@ -206,10 +212,9 @@ Close-ups of two possible folded faces, seen from 25 mm. A folded face is a smal
 
 - Real Safari.
 - A mid-range laptop.
-- A normal, visible browser window, and so any 60 fps verdict.
+- A second run in a normal, visible browser window, and so any 60 fps verdict.
 - The live GitHub Pages deploy and the headers it sends.
 - Browser speed on Linux or macOS: CI checks the 32 values there, not the times. No browser has been tested on an ARM processor.
 - The self-check over a network, and load times on a real connection.
-- The founder's verdict on the arm.
 - Mobile browsers.
 - Policy rollouts from different block positions, because the scene loader accepts only one.

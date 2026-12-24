@@ -125,10 +125,8 @@ These are not bugs. Each entry says what is open, who can close it and where it 
    - Closed by: a developer, from CI run times. Tracked in [Follow-ups of the physics report](spike/task1-mujoco.md#follow-ups).
 3. **arm64.** The web model's golden hashes, the byte identity of the generated assets and the exact zlib sizes have only been checked on x64. No browser has been tested on an ARM processor.
    - Closed by: anyone with an arm64 machine or runner. Tracked in [Open follow-ups of the mesh report](spike/mesh-simplification.md#open-follow-ups).
-4. **Human re-recording.** The fix for the entry detour is covered by unit tests and a Chromium test, but not confirmed on a person's recording.
-   - Closed by: the founder, or another person at the mouse. Tracked in [Founder result](spike/task2-mouse-control.md#founder-result).
 
-The other checks that only a person can do (the self-check in a visible window, a mid-range laptop, real Safari, and how the simplified arm looks) are listed under "Still open" in [the browser-engine results](../README.md#spike-results-browser-engines-task-4).
+The checks that only a person can do (a second self-check run in a visible window, a mid-range laptop and real Safari) are listed under "Still open" in [the browser-engine results](../README.md#spike-results-browser-engines-task-4). Booking the week-2 testers (five non-experts and one instructor) is also still open.
 
 ## Known before the audit
 
@@ -137,7 +135,7 @@ The other checks that only a person can do (the self-check in a visible window, 
 - **Unexplained CI failure.** `web-e2e` failed once on `f5ba002`. Two fragile waits in the browser tests were fixed afterwards; a link to that failure is unproven.
 - **`bench:browsers`.** It can hang, a crash can hide a mismatch, and its validator accepts reduced workloads.
 - **CI actions** are not pinned to commit SHAs.
-- **Licences.** `public/NOTICE` has 9 `[UNVERIFIED]` entries. This blocks any public deploy; see Licensing in [the prototype report](spike/task2-mouse-control.md).
+- **Licences.** `public/NOTICE` marks four licence texts as `[MISSING]`: lodepng, Emscripten, musl and the LLVM runtime libraries. This blocks any public deploy; see Licensing in [the prototype report](spike/task2-mouse-control.md).
 
 ## What the audit did not cover
 

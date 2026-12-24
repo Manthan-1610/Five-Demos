@@ -3,3 +3,5 @@
 *.stl binary
 *.obj binary
 *.gz binary
+# Third-party licence texts stay byte-identical to upstream (test/web/licences.test.ts).
+licenses/* -text -whitespace

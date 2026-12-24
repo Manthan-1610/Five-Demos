@@ -1,0 +1,1538 @@
+{
+  "format": "five-demos/browser-selfcheck",
+  "version": 1,
+  "date": "2026-12-24T22:41:49.587Z",
+  "mode": "full",
+  "requested": [
+    "goldens",
+    "gzip",
+    "load",
+    "frames",
+    "training",
+    "rollouts"
+  ],
+  "repeats": 5,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "hardwareConcurrency": 16,
+    "devicePixelRatio": 1.5,
+    "crossOriginIsolated": false,
+    "automated": false,
+    "webglRenderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009A60) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "features": {
+      "webAssembly": true,
+      "moduleWorker": true,
+      "decompressionStream": true,
+      "webgl2": true
+    }
+  },
+  "goldens": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "inWorker": true,
+      "results": [
+        {
+          "id": "detexp:0",
+          "label": "detExp(-744), bit pattern",
+          "expected": "0000000000000002",
+          "actual": "0000000000000002",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:1",
+          "label": "detExp(-740), bit pattern",
+          "expected": "0000000000000055",
+          "actual": "0000000000000055",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:2",
+          "label": "detExp(-3.25), bit pattern",
+          "expected": "3fa3da368521902d",
+          "actual": "3fa3da368521902d",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:3",
+          "label": "detExp(-0.5), bit pattern",
+          "expected": "3fe368b2fc6f960a",
+          "actual": "3fe368b2fc6f960a",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:4",
+          "label": "detExp(0.1), bit pattern",
+          "expected": "3ff1aec7b35a00d4",
+          "actual": "3ff1aec7b35a00d4",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:5",
+          "label": "detExp(1), bit pattern",
+          "expected": "4005bf0a8b14576a",
+          "actual": "4005bf0a8b14576a",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:6",
+          "label": "detExp(2.5), bit pattern",
+          "expected": "40285d6fd931e0bb",
+          "actual": "40285d6fd931e0bb",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:7",
+          "label": "detExp(10), bit pattern",
+          "expected": "40d5829dcf950560",
+          "actual": "40d5829dcf950560",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:8",
+          "label": "detExp(123.456), bit pattern",
+          "expected": "4b11428e1cbc0143",
+          "actual": "4b11428e1cbc0143",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "detexp:9",
+          "label": "detExp(709.7), bit pattern",
+          "expected": "7fed75ae7a50ee14",
+          "actual": "7fed75ae7a50ee14",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "dataset:toy",
+          "label": "toy training data hash",
+          "expected": "1b0700036b1e2ba1",
+          "actual": "1b0700036b1e2ba1",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "weights:toy",
+          "label": "toy weight hash after 3 epochs",
+          "expected": "f4248fb528d709b3",
+          "actual": "f4248fb528d709b3",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "state:spike-reset",
+          "label": "spike scene state hash after loading",
+          "expected": "5ead5bac00f8a5a2",
+          "actual": "5ead5bac00f8a5a2",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "state:spike-1000",
+          "label": "spike scene state hash after 1000 steps",
+          "expected": "d6c4008b2c70fca5",
+          "actual": "d6c4008b2c70fca5",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "state:home",
+          "label": "prototype scene state hash at home",
+          "expected": "1808baf5708e8723",
+          "actual": "1808baf5708e8723",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-same:0",
+          "label": "replay of sample-same demo 0: final state hash",
+          "expected": "2c0b3a38f7cb28b2",
+          "actual": "2c0b3a38f7cb28b2",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-same:1",
+          "label": "replay of sample-same demo 1: final state hash",
+          "expected": "c4497f3e336bdb3c",
+          "actual": "c4497f3e336bdb3c",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-same:2",
+          "label": "replay of sample-same demo 2: final state hash",
+          "expected": "b0a84aad22d481c3",
+          "actual": "b0a84aad22d481c3",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-same:3",
+          "label": "replay of sample-same demo 3: final state hash",
+          "expected": "1ae3dccb4115c601",
+          "actual": "1ae3dccb4115c601",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-same:4",
+          "label": "replay of sample-same demo 4: final state hash",
+          "expected": "b297cf21b1a5416b",
+          "actual": "b297cf21b1a5416b",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-3left2right:0",
+          "label": "replay of sample-3left2right demo 0: final state hash",
+          "expected": "ef421e7e0b1aa78c",
+          "actual": "ef421e7e0b1aa78c",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-3left2right:1",
+          "label": "replay of sample-3left2right demo 1: final state hash",
+          "expected": "ee38c2ec74a222da",
+          "actual": "ee38c2ec74a222da",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-3left2right:2",
+          "label": "replay of sample-3left2right demo 2: final state hash",
+          "expected": "87331b37d868e939",
+          "actual": "87331b37d868e939",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-3left2right:3",
+          "label": "replay of sample-3left2right demo 3: final state hash",
+          "expected": "0e5f31e393899f31",
+          "actual": "0e5f31e393899f31",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:sample-3left2right:4",
+          "label": "replay of sample-3left2right demo 4: final state hash",
+          "expected": "cb0c1d043dad0466",
+          "actual": "cb0c1d043dad0466",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:founder-2026-12-23:0",
+          "label": "replay of founder-2026-12-23 demo 0: final state hash",
+          "expected": "05683b31d9b14513",
+          "actual": "05683b31d9b14513",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:founder-2026-12-23:1",
+          "label": "replay of founder-2026-12-23 demo 1: final state hash",
+          "expected": "6a4bb7c75724bb85",
+          "actual": "6a4bb7c75724bb85",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:founder-2026-12-23:2",
+          "label": "replay of founder-2026-12-23 demo 2: final state hash",
+          "expected": "f0d16165f90c44c7",
+          "actual": "f0d16165f90c44c7",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:founder-2026-12-23:3",
+          "label": "replay of founder-2026-12-23 demo 3: final state hash",
+          "expected": "6b612ee2f62d6bf8",
+          "actual": "6b612ee2f62d6bf8",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "demo:founder-2026-12-23:4",
+          "label": "replay of founder-2026-12-23 demo 4: final state hash",
+          "expected": "b544a637c074f3b9",
+          "actual": "b544a637c074f3b9",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "weights:demos",
+          "label": "weight hash after 100 epochs on 2,500 demo samples",
+          "expected": "868d2a40951bbee2",
+          "actual": "868d2a40951bbee2",
+          "status": "pass",
+          "reason": null
+        },
+        {
+          "id": "rollouts:policy",
+          "label": "combined final state hash of 20 policy rollouts",
+          "expected": "fb7ee9fdc84dd547",
+          "actual": "fb7ee9fdc84dd547",
+          "status": "pass",
+          "reason": null
+        }
+      ]
+    }
+  },
+  "gzip": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "fixtureBytesEqual": true,
+      "fixtureCompressedBytes": 285,
+      "fixtureDecodedBytes": 1550
+    }
+  },
+  "load": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "iframeToReadyMs": 255.59999999403954,
+      "fetchMs": 12.300000011920929,
+      "mujocoMs": 43.099999994039536,
+      "sceneMs": 96.59999999403954,
+      "alreadyInflated": 17,
+      "wasmHeapAfterLoadBytes": 61669376
+    }
+  },
+  "frames": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009A60) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rendererKind": "hardware",
+      "durationMs": 6025.4000000059605,
+      "intervalsMs": {
+        "n": 961,
+        "min": 5.700000000000728,
+        "median": 6.099999999999454,
+        "p95": 6.199999999999818,
+        "max": 133.4000000000001
+      },
+      "shareOver25ms": 0.001040582726326743,
+      "canvasWidthPx": 1294,
+      "canvasHeightPx": 909,
+      "devicePixelRatio": 1.5,
+      "automated": false,
+      "criteriaMet": true,
+      "label": "meets 60 fps"
+    }
+  },
+  "training": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "samples": 2500,
+      "epochs": 100,
+      "layers": [
+        9,
+        64,
+        64,
+        3
+      ],
+      "batchSize": 64,
+      "learningRate": 0.002,
+      "seed": 11,
+      "warmupMs": 2796.6000000089407,
+      "timesMs": [
+        2849.7000000029802,
+        2972.7000000029802,
+        2881.699999988079,
+        3027.4000000059605,
+        3016.199999988079
+      ],
+      "stats": {
+        "n": 5,
+        "min": 2849.7000000029802,
+        "median": 2972.7000000029802,
+        "p95": 3027.4000000059605,
+        "max": 3027.4000000059605
+      },
+      "budgetMs": 5000,
+      "medianWithinBudget": true,
+      "p95WithinBudget": true,
+      "weightHash": "868d2a40951bbee2",
+      "sameHashEveryRun": true
+    }
+  },
+  "rollouts": {
+    "status": "done",
+    "reason": null,
+    "data": {
+      "runs": [
+        {
+          "workload": "P",
+          "workers": 1,
+          "rollouts": 20,
+          "ticksPerRollout": 500,
+          "warmupMs": 783.0999999940395,
+          "timesMs": [
+            752.9000000059605,
+            777.2999999970198,
+            743,
+            770.5999999940395,
+            858.3999999910593
+          ],
+          "stats": {
+            "n": 5,
+            "min": 743,
+            "median": 770.5999999940395,
+            "p95": 858.3999999910593,
+            "max": 858.3999999910593
+          },
+          "budgetMs": 10000,
+          "medianWithinBudget": true,
+          "p95WithinBudget": true,
+          "combinedHash": "fb7ee9fdc84dd547",
+          "sameHashEveryRun": true,
+          "setup": [
+            {
+              "startMs": 15.200000002980232,
+              "mujocoMs": 45.099999994039536,
+              "scenesMs": 101.29999999701977,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            }
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 1,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 2,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 3,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 4,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 5,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 6,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 7,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 8,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 9,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 10,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 11,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 12,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 13,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 14,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 15,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 16,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 17,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 18,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 19,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            }
+          ]
+        },
+        {
+          "workload": "C",
+          "workers": 1,
+          "rollouts": 20,
+          "ticksPerRollout": 500,
+          "warmupMs": 1324.2000000029802,
+          "timesMs": [
+            1217.800000011921,
+            1170.7999999970198,
+            1239.7999999970198,
+            1491.2999999970198,
+            2028.5
+          ],
+          "stats": {
+            "n": 5,
+            "min": 1170.7999999970198,
+            "median": 1239.7999999970198,
+            "p95": 2028.5,
+            "max": 2028.5
+          },
+          "budgetMs": 10000,
+          "medianWithinBudget": true,
+          "p95WithinBudget": true,
+          "combinedHash": "061793bd85466b27",
+          "sameHashEveryRun": true,
+          "setup": [
+            {
+              "startMs": 15.200000002980232,
+              "mujocoMs": 45.099999994039536,
+              "scenesMs": 101.29999999701977,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            }
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "a4f1afb6c18208a4",
+              "demoHashMatches": true
+            },
+            {
+              "index": 1,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fb1595508093d6c6",
+              "demoHashMatches": true
+            },
+            {
+              "index": 2,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "43e7b7a376511e39",
+              "demoHashMatches": true
+            },
+            {
+              "index": 3,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "ad9d075e5f82bc9c",
+              "demoHashMatches": true
+            },
+            {
+              "index": 4,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "3164e386f234a970",
+              "demoHashMatches": true
+            },
+            {
+              "index": 5,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "d8e3b299bc6e340f",
+              "demoHashMatches": true
+            },
+            {
+              "index": 6,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "07c2c8fd275ca0c3",
+              "demoHashMatches": true
+            },
+            {
+              "index": 7,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "09ac73eca32896d2",
+              "demoHashMatches": true
+            },
+            {
+              "index": 8,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "dc060cacdaff919a",
+              "demoHashMatches": true
+            },
+            {
+              "index": 9,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fe09cbd704126dc1",
+              "demoHashMatches": true
+            },
+            {
+              "index": 10,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "a4f1afb6c18208a4",
+              "demoHashMatches": true
+            },
+            {
+              "index": 11,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fb1595508093d6c6",
+              "demoHashMatches": true
+            },
+            {
+              "index": 12,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "43e7b7a376511e39",
+              "demoHashMatches": true
+            },
+            {
+              "index": 13,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "ad9d075e5f82bc9c",
+              "demoHashMatches": true
+            },
+            {
+              "index": 14,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "3164e386f234a970",
+              "demoHashMatches": true
+            },
+            {
+              "index": 15,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "d8e3b299bc6e340f",
+              "demoHashMatches": true
+            },
+            {
+              "index": 16,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "07c2c8fd275ca0c3",
+              "demoHashMatches": true
+            },
+            {
+              "index": 17,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "09ac73eca32896d2",
+              "demoHashMatches": true
+            },
+            {
+              "index": 18,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "dc060cacdaff919a",
+              "demoHashMatches": true
+            },
+            {
+              "index": 19,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fe09cbd704126dc1",
+              "demoHashMatches": true
+            }
+          ]
+        },
+        {
+          "workload": "P",
+          "workers": 4,
+          "rollouts": 20,
+          "ticksPerRollout": 500,
+          "warmupMs": 493.90000000596046,
+          "timesMs": [
+            462.1000000089407,
+            264.40000000596046,
+            255.8999999910593,
+            235.90000000596046,
+            218.20000000298023
+          ],
+          "stats": {
+            "n": 5,
+            "min": 218.20000000298023,
+            "median": 255.8999999910593,
+            "p95": 462.1000000089407,
+            "max": 462.1000000089407
+          },
+          "budgetMs": 10000,
+          "medianWithinBudget": true,
+          "p95WithinBudget": true,
+          "combinedHash": "fb7ee9fdc84dd547",
+          "sameHashEveryRun": true,
+          "setup": [
+            {
+              "startMs": 53.5,
+              "mujocoMs": 216.09999999403954,
+              "scenesMs": 375.5,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 55.099999994039536,
+              "mujocoMs": 216,
+              "scenesMs": 371.5,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 62.3999999910593,
+              "mujocoMs": 213.70000000298023,
+              "scenesMs": 383.59999999403954,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 63.69999998807907,
+              "mujocoMs": 234.09999999403954,
+              "scenesMs": 368.40000000596046,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            }
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 1,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 2,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 3,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 4,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 5,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 6,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 7,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 8,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 9,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 10,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 11,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 12,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 13,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 14,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 15,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 16,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 17,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 18,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            },
+            {
+              "index": 19,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": null,
+              "ticks": 500,
+              "grasped": false,
+              "finalHash": "1dc24380d1aea25e",
+              "demoHashMatches": null
+            }
+          ]
+        },
+        {
+          "workload": "C",
+          "workers": 4,
+          "rollouts": 20,
+          "ticksPerRollout": 500,
+          "warmupMs": 381.70000000298023,
+          "timesMs": [
+            352,
+            372.20000000298023,
+            342.20000000298023,
+            354.3999999910593,
+            373.3999999910593
+          ],
+          "stats": {
+            "n": 5,
+            "min": 342.20000000298023,
+            "median": 354.3999999910593,
+            "p95": 373.3999999910593,
+            "max": 373.3999999910593
+          },
+          "budgetMs": 10000,
+          "medianWithinBudget": true,
+          "p95WithinBudget": true,
+          "combinedHash": "061793bd85466b27",
+          "sameHashEveryRun": true,
+          "setup": [
+            {
+              "startMs": 53.5,
+              "mujocoMs": 216.09999999403954,
+              "scenesMs": 375.5,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 55.099999994039536,
+              "mujocoMs": 216,
+              "scenesMs": 371.5,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 62.3999999910593,
+              "mujocoMs": 213.70000000298023,
+              "scenesMs": 383.59999999403954,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            },
+            {
+              "startMs": 63.69999998807907,
+              "mujocoMs": 234.09999999403954,
+              "scenesMs": 368.40000000596046,
+              "sceneCount": 1,
+              "wasmHeapBytes": 61669376
+            }
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "a4f1afb6c18208a4",
+              "demoHashMatches": true
+            },
+            {
+              "index": 1,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fb1595508093d6c6",
+              "demoHashMatches": true
+            },
+            {
+              "index": 2,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "43e7b7a376511e39",
+              "demoHashMatches": true
+            },
+            {
+              "index": 3,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "ad9d075e5f82bc9c",
+              "demoHashMatches": true
+            },
+            {
+              "index": 4,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "3164e386f234a970",
+              "demoHashMatches": true
+            },
+            {
+              "index": 5,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "d8e3b299bc6e340f",
+              "demoHashMatches": true
+            },
+            {
+              "index": 6,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "07c2c8fd275ca0c3",
+              "demoHashMatches": true
+            },
+            {
+              "index": 7,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "09ac73eca32896d2",
+              "demoHashMatches": true
+            },
+            {
+              "index": 8,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "dc060cacdaff919a",
+              "demoHashMatches": true
+            },
+            {
+              "index": 9,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fe09cbd704126dc1",
+              "demoHashMatches": true
+            },
+            {
+              "index": 10,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "a4f1afb6c18208a4",
+              "demoHashMatches": true
+            },
+            {
+              "index": 11,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fb1595508093d6c6",
+              "demoHashMatches": true
+            },
+            {
+              "index": 12,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "43e7b7a376511e39",
+              "demoHashMatches": true
+            },
+            {
+              "index": 13,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "ad9d075e5f82bc9c",
+              "demoHashMatches": true
+            },
+            {
+              "index": 14,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-same:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "3164e386f234a970",
+              "demoHashMatches": true
+            },
+            {
+              "index": 15,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:0",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "d8e3b299bc6e340f",
+              "demoHashMatches": true
+            },
+            {
+              "index": 16,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:1",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "07c2c8fd275ca0c3",
+              "demoHashMatches": true
+            },
+            {
+              "index": 17,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:2",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "09ac73eca32896d2",
+              "demoHashMatches": true
+            },
+            {
+              "index": 18,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:3",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "dc060cacdaff919a",
+              "demoHashMatches": true
+            },
+            {
+              "index": 19,
+              "blockStart": [
+                0.21,
+                0
+              ],
+              "demo": "sample-3left2right:4",
+              "ticks": 500,
+              "grasped": true,
+              "finalHash": "fe09cbd704126dc1",
+              "demoHashMatches": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "profile": {
+    "status": "not run",
+    "reason": "not requested",
+    "data": null
+  }
+}

@@ -351,7 +351,7 @@ test("record two mouse demos, export, validate in Node, replay hash equals final
   expect(parsed.demos.length).toBe(2);
   // Steering gate: demo 0 moves the mouse from the Start demo button straight to the block. Before the gate,
   // the pointer entering the canvas sent the gripper towards the reach-region corner (0.16, 0.14) first
-  // (all 5 founder demos). Now the approach stays between home (y -0.04) and the block (y 0).
+  // (all 5 founder demos of 2026-12-23). Now the approach stays between home (y -0.04) and the block (y 0).
   const d0 = parsed.demos[0]!;
   const firstClose = d0.actions.findIndex((a) => a[2] === 1);
   expect(firstClose, "demo 0 has a grasp").toBeGreaterThan(0);
