@@ -9,12 +9,20 @@
  * recorded at tick k is exactly the action applied at tick k, and advance(a)
  * then advance(b) gives the same states as advance(a + b): how a caller
  * chunks ticks (rendering pace) cannot change results.
+ *
+ * Steering waits for the cursor: after the session is created and after every
+ * startDemo(), cursor targets outside the reach region are ignored until one
+ * lands inside it (or a movement key is pressed). A pointer entering the
+ * canvas from the page's controls first hits the table plane far beyond the
+ * table; without this gate the clamp would send the gripper to a corner of the
+ * region before the player reaches the block (founder demos, spike task 2).
  */
 import {
   HOME_EE,
   KEY_STEP,
   MAX_EE_STEP,
   clampToReachRegion,
+  inReachRegion,
   quantize,
 } from "./control.js";
 import { clampFinite } from "./ik.js";
@@ -60,6 +68,12 @@ export interface PrototypeSessionExt extends PrototypeSession {
   readonly scheme: VerticalScheme;
   /** True while an automatic descend / actuate / lift runs; planar input and toggles are ignored meanwhile. */
   readonly autoSequenceActive: boolean;
+  /**
+   * False after creation and after startDemo() until a cursor target inside the
+   * reach region is set, or a movement key is pressed; until then cursor targets
+   * outside the region are ignored and the gripper holds its place.
+   */
+  readonly steeringArmed: boolean;
   /** The raw cursor target last set (or moved by keys), before the region clamp. Copy. */
   cursorTarget(): Float64Array;
   /** The kept demos (read-only view; do not mutate). */
@@ -78,6 +92,7 @@ class Session implements PrototypeSessionExt {
   private cursorX = HOME_EE[0];
   private cursorY = HOME_EE[1];
   private keys = 0;
+  private armed = false;
   private pendingToggles = 0;
   private rec = false;
   private recActions: number[][] = [];
@@ -111,12 +126,20 @@ class Session implements PrototypeSessionExt {
     return this.endReason;
   }
 
+  get steeringArmed(): boolean {
+    return this.armed;
+  }
+
   get autoSequenceActive(): boolean {
     return this.scene.autoSequenceActive();
   }
 
   setCursorTarget(x: number, y: number): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!this.armed) {
+      if (!inReachRegion(x, y)) return;
+      this.armed = true;
+    }
     this.cursorX = x;
     this.cursorY = y;
   }
@@ -160,6 +183,7 @@ class Session implements PrototypeSessionExt {
     // Keyboard moves the cursor target itself (same path as the mouse), kept inside the region.
     const k = this.keys;
     if (k !== 0) {
+      this.armed = true;
       let x = this.cursorX;
       let y = this.cursorY;
       if ((k & KEY_POS_X) !== 0) x += KEY_STEP;
@@ -248,6 +272,7 @@ class Session implements PrototypeSessionExt {
     this.scene.reset();
     this.cursorX = HOME_EE[0];
     this.cursorY = HOME_EE[1];
+    this.armed = false;
     this.pendingToggles = 0;
     this.recActions = [];
     this.recStates = [];

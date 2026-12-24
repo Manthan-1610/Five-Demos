@@ -195,7 +195,10 @@ export interface PrototypeSession {
   readonly demoCount: number;
   /** Why the most recent demo ended, or null if none has ended since construction. */
   readonly lastEndReason: DemoEndReason | null;
-  /** Cursor target on the table plane, world xy metres. Non-finite values are ignored; clamping happens at the tick. */
+  /**
+   * Cursor target on the table plane, world xy metres. Non-finite values are ignored; clamping happens at the tick.
+   * Until steering is armed (PrototypeSessionExt.steeringArmed), targets outside the reach region are also ignored.
+   */
   setCursorTarget(x: number, y: number): void;
   /** Bitmask of KEY_* bits currently held. */
   setKeys(mask: number): void;

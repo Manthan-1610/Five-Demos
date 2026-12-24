@@ -309,6 +309,14 @@ test("record two mouse demos, export, validate in Node, replay hash equals final
   if (!parsed.ok) return;
   expect(parsed.scheme).toBe("hover-auto");
   expect(parsed.demos.length).toBe(2);
+  // Steering gate: demo 0 moves the mouse from the Start demo button straight to the block. Before the gate,
+  // the pointer entering the canvas sent the gripper towards the reach-region corner (0.16, 0.14) first
+  // (all 5 founder demos). Now the approach stays between home (y -0.04) and the block (y 0).
+  const d0 = parsed.demos[0]!;
+  const firstClose = d0.actions.findIndex((a) => a[2] === 1);
+  expect(firstClose, "demo 0 has a grasp").toBeGreaterThan(0);
+  const approachMaxY = Math.max(...d0.states.slice(0, firstClose).map((s) => s[1]!));
+  expect(approachMaxY, "FINDING: the approach detoured towards +y (entry detour)").toBeLessThan(0.03);
 
   // Bit-for-bit replay in Node (WebAssembly MuJoCo in this process, same scene files).
   const mj = await loadMujoco();

@@ -345,7 +345,7 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 2. Run `npm run dev` and open the printed URL (by default `http://localhost:5173/`). Wait until the status line says `Ready.`
 3. Click **Start demo**. Every demo starts from the same home pose, and the status line shows `recording demo`.
 4. Steer the gripper.
-   - Move the mouse over the table. The gripper follows the cursor, clamped to the reachable area.
+   - Move the mouse over the table. The gripper waits until the cursor is over the reachable area, then follows it, clamped to that area.
    - Hover over the block and click once. The arm descends, closes and lifts by itself, and ignores the mouse until it has lifted.
    - Move to the round target marker and click once more, over its centre. The arm descends, opens and lifts.
    - Keyboard alternative: the arrow keys move, space toggles the gripper.
@@ -426,7 +426,7 @@ How to read the table:
    - **Zero actions.** 59% of ticks have a zero xy action.
    - **Idle start.** The identical home state appears with zero actions 22, 3, 6, 14 and 13 times before each demo starts moving.
    - **Pauses** in the middle of a carry.
-   - **The entry detour.** It is baked into every approach, so a policy would learn to head for (0.16, 0.14) first.
+   - **The entry detour.** It is baked into every approach of this file, so a policy trained on it would learn to head for (0.16, 0.14) first. Recordings made after the fix should not have it. Unit tests cover this. So does the Chromium e2e test that moves the mouse from the Start demo button to the block: with the old code its approach reached y 0.074 m and the test failed, and with the fix it passes. It has not been re-measured on a human recording (see Follow-ups).
 4. **The threshold question is open.**
    - Demos 1, 3 and 4 all bow to the +y side, yet their carries are 4.8–6.7 cm apart, because the bows differ in size and in where along the carry they peak.
    - That is about 2–2.7 times the generator's largest same-route distance of 2.48 cm.
@@ -439,7 +439,7 @@ How to read the table:
    - The founder's grasp offsets were at most 2.9 mm in x and 7.7 mm in y. That is inside the tolerance measured for + offsets (about 5 mm in x and 10 mm in y; Q2). The − directions were not tested, and demo 0's y offset was −7.7 mm.
 
 **Follow-ups.**
-- **Fix the entry detour.** Start steering, or start recording, only once the cursor's table point is inside the reach region or near the gripper. Alternatively, start each demo with a click on the scene.
+- **Entry detour: fixed** (pending a human re-recording). After **Start demo**, cursor targets outside the reach region are now ignored until one lands inside it, or a movement key is pressed (`steeringArmed`, `src/sim/session.ts`; tests in `test/sim/prototype/steeringGate.test.ts`). The gripper holds home until then. The founder's file was recorded before the fix and keeps the detour.
 - **Prepare demos for training.** Mask the forced and idle ticks before training (see [Recorded data](#recorded-data)).
 - **Run both reports on the week-2 sessions.** Use `npm run divergence` and `npm run route-shapes` on the non-expert demos. Before then, decide how to define "different route" for human demos (a recalibrated threshold, or action disagreement at nearby states).
 - **Update the design doc.** In 'Learning design / Known trap', replace "the natural path is a straight line" with the measurement: in the founder's 5 demos, 1 carry in 5 went around the other side and only 1 was close to straight. Then list the zero-action share and the entry detour as data-quality risks.

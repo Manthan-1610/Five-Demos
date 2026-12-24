@@ -38,7 +38,7 @@ Main -> worker (all small; every input carries an increasing `seq`):
 | Message | Fields | Effect in the worker |
 | --- | --- | --- |
 | `init` | `baseUrl` (= `document.baseURI`) | Fetch the 19 scene files relative to the PAGE base, decode, load MuJoCo and the scene. |
-| `cursor` | `seq, x, y` (world metres on the table plane) | `session.setCursorTarget(x, y)` |
+| `cursor` | `seq, x, y` (world metres on the table plane) | `session.setCursorTarget(x, y)`; ignored while outside the reach region until steering is armed (src/sim/README.md, "Steering gate") |
 | `keys` | `seq, mask` (KEY_* bits) | `session.setKeys(mask)` |
 | `toggle` | `seq` | `session.toggleGripper()` |
 | `demo` | `seq, cmd` (`start`/`finish`/`undo`/`export`/`import`), `text` for import | `startDemo` / `finishDemo` / `undoDemo` / `exportDemos` / `importDemos(text)` |
