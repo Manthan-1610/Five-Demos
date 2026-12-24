@@ -45,6 +45,7 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `docs/spike/task2-mouse-control.md` | The full record of spike task 2: Q1–Q4, decisions, limitations and the founder's steps. |
 | `docs/spike/task4-browsers.md` | The full record of spike task 4: determinism, speed, load and frame rate in three browser engines, the arm images, and how to run the self-check yourself. |
 | `docs/spike/mesh-simplification.md` | The full record of the mesh simplification: method, error bound, per-mesh table and determinism. |
+| `docs/known-issues.md` | Open bugs, edge cases and architectural debt, with when to fix each. Read it before changing code. |
 
 ## Commands
 
