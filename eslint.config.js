@@ -71,4 +71,34 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
+  // Browser code (spike task 2): the src/web app and QA's Playwright e2e.
+  // It may use the clock, DOM and Worker APIs; the determinism block above
+  // does not list these paths (deterministic code belongs in src/sim). This
+  // block adds no rules and changes no other block. Browser globals are
+  // declared so plain .js files here would lint too (the TS configs already
+  // turn no-undef off for .ts).
+  {
+    files: ["src/web/**", "e2e/**"],
+    languageOptions: {
+      globals: {
+        window: "readonly",
+        document: "readonly",
+        self: "readonly",
+        navigator: "readonly",
+        performance: "readonly",
+        requestAnimationFrame: "readonly",
+        Worker: "readonly",
+        DecompressionStream: "readonly",
+        Response: "readonly",
+        Blob: "readonly",
+        URL: "readonly",
+        fetch: "readonly",
+        console: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+      },
+    },
+  },
+  // Playwright output directories (generated, git-ignored).
+  { ignores: ["test-results/", "playwright-report/", "blob-report/", "playwright/.cache/"] },
 );

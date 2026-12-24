@@ -1,0 +1,60 @@
+Five Demos: mouse-control prototype (web build)
+================================================
+
+This NOTICE lists the third-party software included in this web build and
+where each licence text can be found. It is copied verbatim into dist/ by
+Vite (public/NOTICE). It does not reproduce licence texts that are not
+present in this repository; where a detail below could NOT be verified
+from files on disk, it is marked [UNVERIFIED] for review.
+
+Files in this build
+-------------------
+- LICENSE                       Apache License 2.0 (the Five Demos repo licence;
+                                 also the licence text that applies to
+                                 @mujoco/mujoco and to the SO-101 model).
+- assets/so101_web/LICENSE      Apache License 2.0, the SO-101 model's own copy.
+- assets/so101_web/SOURCE.md    Origin of the SO-101 model and the list of
+                                 changes made to it (Apache-2.0 section 4(b)).
+- licenses/three.LICENSE        MIT licence of three.js, copied verbatim from
+                                 node_modules/three/LICENSE.
+
+1. Five Demos
+   Licence: Apache-2.0 (see LICENSE).
+
+2. SO-101 robot model (assets/so101_web/)
+   A MODIFIED derivative of the MuJoCo Menagerie SO-101 model
+   (https://github.com/google-deepmind/mujoco_menagerie, directory
+   robotstudio_so101/). Licence: Apache-2.0 (see assets/so101_web/LICENSE).
+   The changes are listed in assets/so101_web/SOURCE.md.
+
+3. MuJoCo WebAssembly bindings, @mujoco/mujoco 4.2.0
+   (bundle/mujoco-*.wasm and the MuJoCo glue inside the worker bundle)
+   Copyright: Google DeepMind (package.json "author": "Google DeepMind").
+   Upstream: https://github.com/google-deepmind/mujoco (directory wasm/).
+   Licence: Apache-2.0 (package.json "license": "Apache-2.0"). The npm
+   package ships no LICENSE or NOTICE file; the Apache-2.0 text is in
+   LICENSE. Any NOTICE file of the upstream MuJoCo repository is
+   [UNVERIFIED]: not present on disk and not reproduced here.
+
+   mujoco.wasm statically includes third-party libraries. Their presence
+   was checked by searching mujoco.wasm for their symbol and message
+   strings (found: "qhull", "tinyxml2", "tinyobj", "lodepng"/"LodePNG",
+   "mjccd_support"). The licence names and upstream URLs below are NOT
+   taken from files on disk; their exact versions, copyright lines and
+   licence texts are [UNVERIFIED] and must be checked against the MuJoCo
+   source release (its third-party notices) before a public release:
+
+   - Qhull           https://github.com/qhull/qhull           Qhull licence (permissive, custom) [UNVERIFIED]
+   - tinyxml2        https://github.com/leethomason/tinyxml2  zlib licence [UNVERIFIED]
+   - tinyobjloader   https://github.com/tinyobjloader/tinyobjloader  MIT licence [UNVERIFIED]
+   - libccd          https://github.com/danfis/libccd         BSD-3-Clause licence [UNVERIFIED]
+                     (the wasm string found is "mjccd_support"; that it is
+                     libccd-derived code is [UNVERIFIED])
+   - lodepng         https://github.com/lvandeve/lodepng      zlib licence [UNVERIFIED]
+
+   Other libraries MuJoCo may bundle were not searched for [UNVERIFIED].
+
+4. three.js 0.188.0 (bundled into the main JS bundle)
+   Upstream: https://github.com/mrdoob/three.js
+   Licence: MIT. Full text: licenses/three.LICENSE (copied verbatim from
+   node_modules/three/LICENSE, "Copyright © 2010-2026 three.js authors").

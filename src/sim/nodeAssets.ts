@@ -26,6 +26,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { SPIKE_SCENE_PATHS, type SceneVariant } from "./index.js";
+import { PROTOTYPE_SCENE_PATH, PROTOTYPE_SHIPPED_PATHS } from "./prototypeApi.js";
 
 /** Repo root, resolved from this file's location (src/sim/ -> ../..). */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -148,5 +149,58 @@ export function readSpikeSceneFiles(variant: SceneVariant = "web"): Map<string, 
   const entries = listShippedSceneFiles(variant)
     .map((f) => [f.key, f.decoded] as const)
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return new Map(entries);
+}
+
+// ---------------------------------------------------------------------------
+// Spike task 2: the prototype scene (added; nothing above changed).
+
+/**
+ * The prototype scene's files as the MuJoCo VFS needs them: exactly the
+ * paths of PROTOTYPE_SHIPPED_PATHS, read from disk, every ".gz" gunzipped
+ * (node:zlib) and keyed by its path without ".gz"; plain files keyed by
+ * their path. Returned in sorted key order.
+ *
+ * Throws if PROTOTYPE_SHIPPED_PATHS disagrees with the files on disk: the
+ * mesh entries must be exactly the files of assets/so101_web/assets/, and
+ * the list must contain the prototype scene and assets/so101_web/so101.xml,
+ * so the constant the browser fetches from cannot drift.
+ */
+export function readPrototypeSceneFiles(): Map<string, Uint8Array> {
+  const meshDir = LAYOUTS.web.meshDir;
+  const onDisk = readdirSync(resolve(REPO_ROOT, ...meshDir.split("/")), { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => `${meshDir}/${entry.name}`)
+    .sort();
+  const listed = PROTOTYPE_SHIPPED_PATHS.filter((p) => p.startsWith(meshDir + "/"));
+  const sortedListed = [...listed].sort();
+  if (onDisk.length !== sortedListed.length || onDisk.some((p, i) => p !== sortedListed[i])) {
+    throw new Error(
+      `PROTOTYPE_SHIPPED_PATHS lists ${sortedListed.length} mesh files, but ${meshDir}/ holds ${onDisk.length}: ` +
+        `the constant in src/sim/prototypeApi.ts must list exactly the files on disk.`,
+    );
+  }
+  const required = [PROTOTYPE_SCENE_PATH, LAYOUTS.web.modelXml];
+  for (const path of required) {
+    if (!PROTOTYPE_SHIPPED_PATHS.includes(path)) throw new Error(`PROTOTYPE_SHIPPED_PATHS must include "${path}".`);
+  }
+  if (PROTOTYPE_SHIPPED_PATHS.length !== required.length + listed.length) {
+    throw new Error("PROTOTYPE_SHIPPED_PATHS contains entries outside the scene, the model XML and the mesh directory.");
+  }
+  const entries: [string, Uint8Array][] = [];
+  const seen = new Set<string>();
+  for (const path of PROTOTYPE_SHIPPED_PATHS) {
+    const shipped = readRepoFile(path);
+    let key = path;
+    let decoded = shipped;
+    if (path.endsWith(GZ_SUFFIX)) {
+      key = path.slice(0, -GZ_SUFFIX.length);
+      decoded = gunzip(path, shipped);
+    }
+    if (seen.has(key)) throw new Error(`${path}: duplicate VFS key "${key}".`);
+    seen.add(key);
+    entries.push([key, decoded]);
+  }
+  entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return new Map(entries);
 }

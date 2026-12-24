@@ -1,0 +1,12 @@
+{
+  // Browser app (src/web): DOM + WebWorker types, no Node types. It also
+  // type-checks the src/sim and src/core modules src/web imports; the root
+  // tsconfig.json keeps checking those WITHOUT DOM types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "types": []
+  },
+  "include": ["src/web"],
+  "exclude": []
+}

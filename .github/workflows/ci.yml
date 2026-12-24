@@ -45,6 +45,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Static web build (Vite) must succeed on every OS.
+      - run: npm run build
 
   bench:
     name: Training budget (report only)
@@ -79,5 +81,38 @@ jobs:
       # switch to --check, which gates both.
       - run: npm run bench:sim -- --check-size
 
-  # Cross-browser determinism (Chromium, Firefox, WebKit via Playwright) is
-  # added with spike task 4, once there is browser code to run.
+  web-e2e:
+    name: Web build, size gate and Chromium e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      # size:web reads dist/, so the build has to come first.
+      - run: npm run build
+      - name: First-load size gate (5 MB budget)
+        run: npm run size:web -- --check
+      # e2e builds and serves `npm run preview` itself; repeating the build is a
+      # cheap, deliberate safety so it never tests a stale dist/.
+      - run: npm run e2e
+      # Kept only to debug a failing run: Playwright's report and traces.
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The Chromium smoke/e2e test now exists (job web-e2e, spike task 2).
+  # Cross-browser determinism goldens on Firefox and WebKit via Playwright
+  # are still spike task 4.

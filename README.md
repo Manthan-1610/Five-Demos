@@ -6,7 +6,7 @@ Five Demos will be a free browser playground for robot imitation learning. You s
 
 The lesson it teaches: a robot that copies a few perfect examples works only near the places you showed it. Move the block a few centimetres and it falls apart. Spread-out and slightly messy demonstrations fix that.
 
-> **Status: week-1 spike.** This repo currently holds the training core and the physics-engine spike (MuJoCo running in Node). There is no playable page yet.
+> **Status: week-1 spike.** This repo currently holds the training core, the physics-engine spike (MuJoCo running in Node) and a minimal browser prototype from spike task 2: drive the SO-101 gripper with the mouse or keyboard, record, export and import demos, and get an in-page route-divergence report. The prototype is not the MVP UI: there is no training, success heatmap or share link yet.
 
 ## What's here
 
@@ -17,6 +17,17 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `test/fixtures/planarTask.ts` | A toy 2D pick-and-place task that stands in for the real physics simulation until it exists. |
 | `bench/train.bench.ts` | The training-time benchmark. |
 | `src/sim/` | A deterministic, platform-neutral wrapper around the official `@mujoco/mujoco` WebAssembly build. It loads the spike scene in two variants: `"web"` (the default) and `"original"`. `nodeAssets.ts` is the Node-only file loading; it gunzips the web model's `.gz` files before handing decoded bytes to `index.ts`. See [src/sim/README.md](src/sim/README.md). |
+| `src/sim/` (task 2 modules) | The prototype's deterministic simulation side: `prototype.ts` (scene and 50 Hz controller), `ik.ts` (damped least-squares IK on a scratch `MjData`), `control.ts` (constants, reachable region and cursor clamp), `session.ts` (fixed-timestep loop, recording, success detection), `demo.ts` (state/action layout, demo file v1, replay, `demosToDataset`), `divergence.ts` (route-divergence metric) and `scriptedDemos.ts` (seeded scripted demos). See "Prototype API" in [src/sim/README.md](src/sim/README.md). |
+| `src/web/` | The browser app. The main thread renders with Three.js and handles mouse and keyboard input; a module Web Worker runs MuJoCo, IK, recording and replay, and gunzips the `.gz` meshes with `DecompressionStream`. It exposes the read-only `window.__fiveDemos` test hook. See [src/web/README.md](src/web/README.md). |
+| `index.html`, `vite.config.ts` | The page shell (control strip, canvas, divergence report) and the Vite build, with a relative base so `dist/` works from any sub-path. |
+| `tsconfig.web.json`, `tsconfig.e2e.json` | Give `src/web/` DOM and WebWorker types, and `e2e/` DOM and Node types, without giving DOM types to `src/core` or `src/sim`. |
+| `public/` | `NOTICE`, copied into the build, listing the third-party software in the web build and where each licence text is. |
+| `assets/scenes/so101_prototype_web.xml` | The prototype scene: the web model, table and 3 cm block (moved to (0.21, 0)), plus a visual-only target marker and a `home` keyframe. |
+| `scripts/divergence.ts` | The `npm run divergence` CLI: validates an exported demo file and prints its route-divergence report. |
+| `test/sim/prototype/` | Prototype tests: IK, recorder layout, replay determinism, hostile demo files, the divergence metric and its CLI. |
+| `e2e/`, `playwright.config.ts` | Chromium-only Playwright smoke and end-to-end tests (`npm run e2e`). Not part of `npm test`. |
+| `bench/prototype.bench.ts`, `bench/web-size.ts`, `bench/frames.ts` | Task-2 measurements: IK, reachability, vertical schemes, tick cost and divergence validation; the size of the web build; headless frame timing and input latency. |
+| `bench/prototype/` | Two sample demo files written by the bench: `sample-same.demos.json` and `sample-3left2right.demos.json`. |
 | `assets/so101/` | The MuJoCo Menagerie SO-101 arm, vendored unmodified at commit `79a68d4`, with its own Apache-2.0 `LICENSE` and a `SOURCE.md`. Still loadable as the `"original"` variant. |
 | `assets/so101_web/` | The derived web model: a **modified** copy of `assets/so101/` with simplified visual meshes, shipped as `.gz` files. It has its own byte-identical `LICENSE` and a `SOURCE.md` that records every change (Apache-2.0 §4(b)). Generated; do not edit by hand. |
 | `assets/scenes/so101_block.xml` | The original spike scene: the arm, a table and a 3 cm block. Unmodified; the `"original"` variant. |
@@ -24,8 +35,9 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `scripts/` | `build-web-assets.ts` (with helpers in `scripts/lib/`) regenerates `assets/so101_web/` and the web scene from the unmodified originals. Run it with `npm run assets:web`. |
 | `test/sim/` | Physics spike tests: loading, settling, determinism goldens, memory, license, the web model, compiled-physics equality between the two variants, and the generator's outputs. |
 | `bench/sim.bench.ts` | Physics spike measurements: size, speed, memory and relaxed SIMD. |
-| `bench/results/` | Committed bench JSON: [sim.web.json](bench/results/sim.web.json) and [sim.original.json](bench/results/sim.original.json). |
+| `bench/results/` | Committed bench JSON: [sim.web.json](bench/results/sim.web.json) and [sim.original.json](bench/results/sim.original.json) (task 1); [prototype.json](bench/results/prototype.json), [web-size.json](bench/results/web-size.json) and [frames.headless.json](bench/results/frames.headless.json) (task 2). |
 | `docs/spike/task1-mujoco.md` | The full record of spike task 1. |
+| `docs/spike/task2-mouse-control.md` | The full record of spike task 2: Q1–Q4, decisions, limitations and the founder's steps. |
 | `docs/spike/mesh-simplification.md` | The full record of the mesh simplification: method, error bound, per-mesh table and determinism. |
 
 ## Commands
@@ -44,6 +56,23 @@ npm run bench:sim   # physics spike on the web model: size, speed and memory as 
 npm run assets:web  # regenerate assets/so101_web/ and the web scene from the originals (about 20 s);
                     #   add -- --check to regenerate in memory and exit 1 if any committed file differs
 npm run lesson      # re-run the toy-task success table below (about a minute)
+npm run check       # typecheck, lint and test in one go
+
+# Mouse-control prototype (spike task 2)
+npm run dev         # Vite dev server, http://localhost:5173/
+npm run build       # static site in dist/ with relative URLs
+npm run preview     # serve dist/ on http://localhost:4173/ (fails if the port is taken)
+npm run e2e         # build, then the Playwright Chromium tests; first run `npx playwright install chromium`
+npm run divergence -- <demos.json>
+                    # print the route-divergence report of an exported demo file as JSON;
+                    #   an invalid file prints one line and exits 1 (`npm run --silent` for pure JSON)
+npm run bench:proto # IK, reachability, vertical schemes, tick cost and divergence validation
+                    #   -> bench/results/prototype.json; add -- --check to exit 1 if a gate fails
+npm run size:web    # after build: raw and wire bytes of every file in dist/ -> bench/results/web-size.json;
+                    #   add -- --check to exit 1 if the first load is over 5,000,000 B on the wire,
+                    #   a shipped scene file differs from the repo copy, or a first-load file is missing
+npm run bench:frames  # after build: headless Chromium frame timing and input latency
+                      #   -> bench/results/frames.headless.json (no GPU: not the 60 fps verdict)
 ```
 
 ## Why determinism matters
@@ -78,9 +107,27 @@ The table below describes the default **web** model (`assets/so101_web/`, made b
 
 **Verdict: GO. MuJoCo holds.** Mesh simplification brought engine + model to 2,187,228 B on the wire, under the 4 MB GO line, with the physics unchanged: the golden state hashes are identical for both models, and a compiled-physics equality test passes bitwise on body masses and inertias, every contact geom and the 4 physics meshes. Only the 13 visual-only meshes were simplified, within a sampled 0.5 mm maximum and 0.1 mm mean deviation per mesh. At task 1 the verdict was CONDITIONAL, subject to exactly this simplification. Everything is still measured in Node only; browser numbers are spike task 4. A human visual check of the simplified arm is still open, because no renderer exists yet.
 
-`npm test` now runs 18 files with 210 tests passed and 2 skipped (the opt-in generator spawn tests, enabled with `FIVE_DEMOS_GENERATOR_CHECK=1`), in about 13–15 s, against 13.4–17.4 s for the 65 tests at `df28f4a`. CI also runs `npm run assets:web -- --check` as its own step on ubuntu-latest, windows-latest and macos-15-intel.
+At the end of task 1, `npm test` ran 18 files with 210 tests passed and 2 skipped (the opt-in generator spawn tests, enabled with `FIVE_DEMOS_GENERATOR_CHECK=1`), in about 13–15 s, against 13.4–17.4 s for the 65 tests at `df28f4a`. CI also runs `npm run assets:web -- --check` as its own step on ubuntu-latest, windows-latest and macos-15-intel.
 
 See [docs/spike/task1-mujoco.md](docs/spike/task1-mujoco.md) for the per-file tables, the decision table, caveats and the raw task-1 JSON, and [docs/spike/mesh-simplification.md](docs/spike/mesh-simplification.md) for how the meshes were shrunk, the per-mesh table and the determinism checks.
+
+## Spike results: mouse control (task 2)
+
+The spike built the smallest browser prototype in which a person steers the SO-101 gripper with the mouse (or the keyboard), picks up the 3 cm block, puts it on a target and records demos that `src/core` can train on. The numbers come from [prototype.json](bench/results/prototype.json), [web-size.json](bench/results/web-size.json) and [frames.headless.json](bench/results/frames.headless.json), measured on 2026-12-23 on a Windows 11 laptop.
+
+| Question | Result | Verdict |
+| --- | --- | --- |
+| Q1: can the gripper follow the cursor? | IK (damped least squares on `mj_jacSite`, scratch `MjData`) reaches 603/651 table grid points at grasp height and 508/651 at hover height. The cursor is clamped to a 360-point region that is reachable throughout. Tracking takes at most 5 iterations; the largest arm joint step is 0.034 rad per tick against a 0.1 rad limit. | **GO** inside the clamp region |
+| Q2: pick and place with planar motion plus a click? | 30 seeded scripted demos per scheme: **hover-auto** (a click runs an automatic descend–grasp–lift or descend–release–lift) 30/30; hover-drop 30/30; fixed-low 10/30. hover-auto was chosen over hover-drop by design judgement. | **GO (scripted demos)**; human aim tolerance not measured |
+| Q3: does it feel direct? | A 50 Hz tick costs a p95 of 406 µs in Node (2% of the period). Headless software-rendered Chromium: 33.3 ms frames, 65.3 ms median input-to-render-submit latency (a lower bound). | Simulation **GO**; 60 fps and feel need a real GPU and a human |
+| Q4: how often do 5 demos take different routes? | A deterministic metric (per-phase Fréchet distance, threshold 0.03 m) separates the generator's same-route and 3-left/2-right sets in every seed. | Tooling **ready**; the human number is the founder's step |
+| First load | 2,329,401 B on the wire, if the host gzips `mujoco.wasm` (6.7 MB if not) | **GO** (5 MB budget) |
+
+**Needs a human:** the real 5-demo divergence number, whether mouse control feels direct, and 60 fps on a real GPU (spike task 4).
+
+`npm test` now runs 29 files: 468 passed, 2 skipped and 1 expected fail, a known rounding nit in the cursor clamp kept as `it.fails`. The Chromium e2e tests (`npm run e2e`) are separate. CI also runs `npm run build` on all three OSes and a `web-e2e` job on ubuntu-latest.
+
+See [docs/spike/task2-mouse-control.md](docs/spike/task2-mouse-control.md) for the full answers, the decisions, the known limits of the divergence metric and the founder's steps.
 
 ## Spike results: training core (task 3)
 
@@ -120,3 +167,5 @@ These numbers come from a toy 2D pick-and-place task, not the real physics simul
 Apache 2.0. See [LICENSE](LICENSE).
 
 The SO-101 model in `assets/so101/` comes from MuJoCo Menagerie. It is Apache-2.0 and keeps its own license in [assets/so101/LICENSE](assets/so101/LICENSE). `assets/so101_web/` is a modified derivative of it, also under Apache-2.0, with its own copy of the license and a [SOURCE.md](assets/so101_web/SOURCE.md) that states which files were changed and how. `@mujoco/mujoco` is also Apache-2.0. Its npm package ships no LICENSE file, and `mujoco.wasm` bundles third-party libraries (Qhull, tinyxml2, tinyobjloader, libccd, lodepng), so a browser bundle must include the Apache-2.0 text and their notices.
+
+The prototype build (`npm run build`) ships the repo `LICENSE`, `assets/so101_web/LICENSE` and `SOURCE.md`, three.js's MIT licence and a `NOTICE` (from `public/NOTICE`). Several third-party entries in that NOTICE are still marked [UNVERIFIED] and must be completed before any public deploy.

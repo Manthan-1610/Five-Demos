@@ -277,3 +277,232 @@ kinematic pose qpos = (0, 0, 0.05, 1.5, 0, 0.6) puts the `gripperframe` site
   - Original variant, task-1 measurement (Node v22.17.1, i7-11800H, Windows 11, 2026-12-22): about 5 ms to read back and 6 ms to compare the 17.4 MB of files, against about 40 ms for a byte-by-byte loop.
   - Web variant (default): the decoded files are 1,182,940 B, which is 17 meshes of 1,164,281 B plus 2 XML files of 18,659 B. The original's are 17,428,326 B. Measured on 2026-12-23 on the same machine and Node by a scratch script that replicates the check after a first load: read-back median 0.82-0.97 ms (min 0.68 ms) and word compare median 0.40 ms (min 0.32 ms), 9 reps in each of 2 runs. The same script measured the original at a read-back median of 4.4 ms and a compare median of 4.9-5.0 ms. A whole warm `loadSpikeScene` + `delete()` took a median of 10.9-11.4 ms for web and 33.7-35.2 ms for original. These are timings, so they are not gated, and the cited reload numbers are in "Load time and heap" above. A key that names an existing VFS directory still throws (`ErrnoError` "Is a directory"), as does a key whose parent is a file ("Not a directory").
 - **Cold vs warm load, original variant** (task-1 measurement: Node v22.17.1, i7-11800H, Windows 11, 2026-12-22, `loadSpikeScene` + `delete()`; for current, cited numbers for both variants see "Load time and heap" above and `bench/results/`): the first load on a fresh module takes 677-802 ms, mostly mesh compilation (18 meshes, 173,564 vertices, 348,164 faces); later loads with unchanged files take 44-64 ms. Changing one mesh recompiles only that mesh (94-124 ms load). Before the skip, every load cost about 0.6-0.8 s. The wasm heap grows by hundreds of MiB during the first compile and never shrinks; in the same runs 100 load/step-500/delete cycles held it at 414,580,736 B, 0 B growth from cycle 10 to 100 (4.7-4.9 s for all 100).
+
+## Prototype API (spike task 2: mouse control)
+
+Everything here is deterministic `src/sim` code (determinism lint applies: no clock, no `Math.random`/`sin`/`atan2`/`**`, sqrt and basic arithmetic only, fixed loop counts and summation order). It is re-exported from `index.ts`. The only Node-only addition is `readPrototypeSceneFiles()` in `nodeAssets.ts`. Numbers quoted below come from the committed `bench/results/prototype.json`, written by `npm run bench:proto -- --check`; its `env` block records the provenance (date, commit, `dirty` flag, Node, OS, CPU, MuJoCo version, command). Only deterministic results (counts, distances, errors, constants, byte sizes, hashes) are quoted here. Timings vary from run to run and are not quoted: read them from the JSON, e.g. the worker-equivalent tick cost is `q3NodeSide.tickCostUs` (median/p95/max µs against `q3NodeSide.tickPeriodUs` = 20,000) and the IK cost per solve is `q1.ik.costPerSolveUs`.
+
+### Modules
+
+| File | What it holds |
+| --- | --- |
+| `prototypeApi.ts` | The contract (types and constants) shared by the simulation and the browser; members are only added. `MAX_DEMO_FILE_BYTES` is defined here so the browser main thread can use it. |
+| `index.ts` (additions at the end only) | Re-exports all of the below and defines `loadPrototypeScene`, which reuses the private VFS writer of `loadSpikeScene`. |
+| `control.ts` | Heights, gripper values, speeds, rate limit, the reachable region, the clamp, quantisation, the scene layout constants. |
+| `ik.ts` | `IkSolver` (damped least squares on a scratch `MjData`), IK constants, actuator limits. |
+| `prototype.ts` | The scene and its 50 Hz controller with the vertical schemes; `checkPrototypeLoad` and `prototypeSceneFromModel` used by `loadPrototypeScene`. |
+| `session.ts` | `createPrototypeSession`: input path, fixed-timestep loop, recording, success detection, import/export. |
+| `demo.ts` | State/action layout, demo file v1 (`serializeDemoFile`, `parseDemoFile`), `replayDemo`, `demosToDataset`; re-exports `MAX_DEMO_FILE_BYTES` from `prototypeApi.ts`. |
+| `divergence.ts` | The route-divergence metric and its building blocks. |
+| `scriptedDemos.ts` | The seeded scripted-demo generator and the synthetic 5-demo sets. |
+
+### Scene: `assets/scenes/so101_prototype_web.xml`
+
+Same include + meshdir pattern, light, floor and table as `so101_block_web.xml`. 13 qpos, 12 qvel, 6 actuators, 54 geoms (the spike scene's 53 plus the target).
+
+| Item | Value (metres, world frame) |
+| --- | --- |
+| Block | 3 cm cube, body/geom `block`, starts at (0.21, 0, 0.066). Moved 4 cm towards the arm from the spike scene's (0.25, 0) so both legs of the task and 6.5 cm detours either side of them fit inside the reachable region (below). `BLOCK_START_XY`. |
+| Target | geom `target`: visual-only cylinder (contype 0, conaffinity 0, group 0), radius 0.02, half-height 0.0005, centre (0.28, 0.04, 0.0505). `TARGET_XY`. |
+| Home | keyframe `home`: gripperframe at `HOME_EE` = (0.28, -0.04, 0.10), jaws open (gripper 0.6), wrist_roll 0. qpos/ctrl arm values (0.160357, 0.204147, -0.426163, 1.65806, 0, 0.6) were computed with `IkSolver` and rounded to 6 decimals; wrist_flex sits on its ctrlrange limit and the jaws tilt about 7.7 degrees. `loadPrototypeScene` throws if the keyframe puts gripperframe more than 1 mm from `HOME_EE`, or if the block/target positions differ from the constants. Tick-0 stateHash: `1808baf5708e8723`. |
+
+### Loading
+
+- `loadPrototypeScene(mj, files, options?): PrototypeSceneExt`. `files`: DECODED bytes keyed by repo-relative path with `.gz` stripped (same VFS rules as `loadSpikeScene`, identical files are not rewritten); must include `PROTOTYPE_SCENE_PATH`. `options.scheme`: a `VerticalScheme`, default `DEFAULT_VERTICAL_SCHEME` (`"hover-auto"`). Starts at keyframe `home`.
+- `readPrototypeSceneFiles(): Map<string, Uint8Array>` (`nodeAssets.ts`, Node only): reads exactly `PROTOTYPE_SHIPPED_PATHS` (19 files), gunzips every `.gz` with `node:zlib` and keys it without `.gz`. Throws if the constant's mesh entries differ from `readdir(assets/so101_web/assets)`, or if it lacks the scene or `assets/so101_web/so101.xml`, or lists anything else.
+
+### `PrototypeScene` (contract) and `PrototypeSceneExt` (additions)
+
+Contract members: `timestep`, `nq`, `nv`, `nu`, `ngeom`, `reset()` (mj_resetDataKeyframe(home) + mj_forward, controller state reset), `tick(action)`, `eePosition()` (gripperframe site, copy), `gripperClosed()` (the commanded gripper state, i.e. the last gripper action), `blockPosition()`, `targetPosition()`, `stateHash()` (same rule as SpikeScene: `hashFloat64(qpos, qvel, act, [time])`), `visualGeoms()`, `meshGeometry(meshId)`, `writeGeomPoses(out)` (12 floats per geom: geom_xpos, then geom_xmat row-major), `delete()` (frees scratch IK data, MjData, MjModel; idempotent).
+
+- `visualGeoms()`: per geom `{ id, name, type, size, rgba, materialRgba, meshId, group, visualOnly }` from `geom_type`, `geom_size`, `geom_rgba`, `mat_rgba[geom_matid]` (null when `geom_matid` is -1), `geom_dataid`, `geom_group`, `geom_contype`/`geom_conaffinity`; names come from `name_geomadr` + `names` ("" when unnamed; `mj_id2name` would return `"emsc"`).
+- `meshGeometry(id)`: copies of `mesh_vert` / `mesh_face` through `mesh_vertadr`, `mesh_vertnum`, `mesh_faceadr`, `mesh_facenum` (vertices in the mesh frame; MuJoCo re-centres meshes, and `geom_xpos`/`geom_xmat` already include that, so render the copy with the geom pose). Throws for an out-of-range id.
+- After the 4 physics steps of a tick the scene calls `mj_kinematics`, so `eePosition`, `blockPosition` and `writeGeomPoses` describe the state after the tick. mj_kinematics writes only position-derived fields that the next `mj_step` recomputes, so it cannot change the trajectory.
+
+Additions (`PrototypeSceneExt`): `scheme`, `ticks` (since reset), `ik` (the `IkSolver`), `commandedPosition()`, `autoSequenceActive()`, `autoPhase()` (`"idle" | "descend" | "actuate" | "lift"`), `jawClosed()` (jaws commanded closed; lags `gripperClosed()` during a sequence), `ctrlTargets()`, `jointPositions()`, `lastIk()`, `blockVelocity()`, `blockXmat()`.
+
+**`tick(action)`**: `action = [dx, dy, gripper]` (the action layout below). Non-finite deltas count as 0 and deltas are clamped to ±`MAX_EE_STEP`; a gripper value other than exactly 0 or 1 keeps the current command. If no automatic sequence runs, the commanded xy moves by (dx, dy) and is clamped into the region, and a changed gripper value starts the scheme's response. Then the vertical state machine advances, IK solves for the commanded xyz (warm-started from the current ctrl targets), every ctrl target moves by at most `MAX_CTRL_STEP` and is clamped to its limits, and `mj_step` runs exactly `PHYSICS_STEPS_PER_TICK` = 4 times. A pure function of the action history since `reset()`.
+
+### IK (`ik.ts`)
+
+Damped least squares on the `mj_jacSite` Jacobian of site `gripperframe`, on a **separate scratch MjData** created once per scene (freed by `delete()`): the arm joints are copied into the scratch qpos, then `mj_kinematics`, `mj_comPos`, `mj_jacSite`. The live MjData is never touched: the bench's 1,302 grid solves leave `stateHash()` unchanged (`q1.ik.ikDoesNotMutateState: true`).
+
+- Unknowns: shoulder_pan, shoulder_lift, elbow_flex, wrist_flex (`IK_JOINTS` = 4). **wrist_roll is fixed** at `WRIST_ROLL_FIXED` = 0 (its column is excluded): for a vertical approach it only spins the jaws about the approach axis. At pan 0 the jaws then close along world x.
+- Rows: 3 position rows (target xyz) and 2 tilt rows: the approach axis `a` is the site's local x axis (it points out of the jaws); the error `a × (0,0,-1) = (-a_y, a_x, 0)` is matched with rows x and y of the rotational Jacobian, weighted by `IK_ORI_WEIGHT`.
+- Step: `(JᵀJ + λ²I) Δq = Jᵀe`, solved by 4x4 Gaussian elimination. A joint on a limit whose step points outward is locked and the step re-solved (active set). The step is scaled so no joint moves more than `IK_MAX_ITER_STEP`; joints are clamped to limits every iteration.
+- Stop: position error ≤ `IK_POS_TOL` and orientation error ≤ `IK_ORI_TOL`, or the largest joint move < `IK_STALL_STEP` (least-squares optimum), or `IK_MAX_ITERS`.
+- `solve(target, warmStart): IkResult { q, iterations, posError, oriError, converged }`. `oriError` = 1 − cos(angle between the approach axis and straight down). `converged` = posError ≤ `REACH_POS_TOL` and oriError ≤ `REACH_ORI_TOL`. A non-finite warm-start entry becomes the middle of its range; a non-finite target returns the clamped warm start, 0 iterations, errors `Infinity`.
+- Limits: per actuator, the joint range intersected with the actuator ctrlrange, read from the model (`readActuatorLimits`).
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `IK_MAX_ITERS` | 50 | iteration cap (reachable grid points need at most 18; tracking solves at most 5) |
+| `IK_DAMPING` | 0.01 | λ |
+| `IK_ORI_WEIGHT` | 0.02 m/rad | small on purpose: where a vertical approach is reachable both errors go to zero; where it is not (wrist_flex at its 95-degree limit, high and close to the base) position wins and the jaws tilt |
+| `IK_MAX_ITER_STEP` | 0.2 rad | largest joint change per iteration |
+| `IK_POS_TOL` / `IK_ORI_TOL` | 0.0001 m / 1 − cos 0.5° = 3.8077e-5 | early stop |
+| `IK_STALL_STEP` | 1e-7 rad | early stop at the least-squares optimum |
+| `REACH_POS_TOL` | 0.002 m | reachable: position error |
+| `REACH_ORI_TOL` | 1 − cos 15° = 0.03407417371093169 | reachable: approach within 15 degrees of straight down |
+
+Why 15 degrees and not 5: the wrist_flex limit (±1.658 rad) makes a strictly vertical approach impossible high up and close to the base. With this IK and a 5-degree tolerance only 200 of 651 grid points count as reachable at z = 0.10, against 508 at 15 degrees (the 200 is a development measurement with a scratch script, not in the committed JSON). A 15-degree band at hover height gives the region below; at grasp height every in-region grid point is within 4.1 degrees of vertical, and at hover height within 11.3 degrees (largest `tiltDeg` over the `inRegion` points of `q1.reachability.maps`). Reachable grid points converged in at most 18 iterations (largest `iterations` over the `reachable` points of the maps); the 1,302 grid solves overall took median 8, p95 24, max 46 (`q1.ik.gridSolvesFromHome.iterations`), and tracking solves during demos at most 5 (`q1.ik.trackingSolves.iterations`).
+
+### Reachable region and the cursor clamp (`control.ts`)
+
+Measured by `bench:proto`: IK from the home ctrl targets to every point of a 1 cm grid over the table top (x 0.15..0.35, y −0.15..0.15, 21 × 31), at `GRASP_Z` and `HOVER_Z`. Reachable: 603/651 (0.9263) at z = 0.066 and 508/651 (0.7803) at z = 0.10 (`q1.reachability.heights`). On the hover map, measured as distance r from the pan axis, the nearest reachable grid point is at r = 0.125 and every point with r ≤ 0.123 is unreachable (wrist_flex limit); the farthest reachable point is at r = 0.290 and every point with r ≥ 0.291 is unreachable (derived from `q1.reachability.maps`).
+
+The clamp region is an annulus sector around the pan axis (x = `REGION_CENTER_X` = 0.0388, y = 0), each limit with about 1 cm or more of margin:
+
+`REGION_R_MIN` = 0.15 ≤ √((x − 0.0388)² + y²) ≤ `REGION_R_MAX` = 0.27, x ≥ `REGION_X_MIN` = 0.16, |y| ≤ `REGION_Y_MAX` = 0.14.
+
+It contains 360 of the 651 grid points, and every one of them is reachable at both heights (`q1.reachability.clampRegion.everyInRegionPointReachable: true`; a `--check` gate). `inReachRegion(x, y)` tests membership. `clampToReachRegion(x, y, out, fx, fy)` clamps into the box, then radially (towards or away from the pan axis) into the annulus; with these constants the radial step cannot leave the box (pulling in from r > 0.27 would need |y| > 0.24 to cross x = 0.16; pushing out from r < 0.15 inside the box, where x − 0.0388 ≥ 0.1212, keeps |y| below √(0.15² − 0.1212²) ≈ 0.088). Non-finite input returns (fx, fy).
+
+### Controller constants (`control.ts`)
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `HOVER_Z` | 0.10 | gripperframe z while moving (jaw tips about 6 mm below it clear the block top, z 0.08, by about 14 mm) |
+| `GRASP_Z` / `PLACE_Z` | 0.066 / 0.068 | bottom of the automatic close / open sequence |
+| `Z_STEP` | 0.002 m/tick | descend/lift speed (0.1 m/s) |
+| `ACTUATE_TICKS` | 15 | wait at the bottom while the jaws move (0.3 s) |
+| `GRIPPER_OPEN` / `GRIPPER_CLOSED` | 0.6 / −0.17453 rad | gripper ctrl (open: moving tip about 4.7 cm from the fixed tip) |
+| `MAX_EE_STEP` | 0.005 m/tick | largest commanded end-effector step (0.25 m/s); also the bound on recorded dx, dy |
+| `KEY_STEP` | 0.003 m/tick | keyboard: cursor target speed per held axis (0.15 m/s) |
+| `MAX_CTRL_STEP` | 0.1 rad/tick | rate limit on every ctrl target (5 rad/s, about the STS3215's no-load speed) |
+| `QUANTA_PER_METRE` | 1e6 | actions and states are rounded to 1 µm (`quantize`) |
+
+Measured smoothness (`q1.smoothness`, 7,542 ticks of 30 hover-auto demos): the largest per-tick change of an arm joint target is 0.0343 rad (p95 0.0209); all 270 changes at the 0.1 rad limit are gripper moves.
+
+### Vertical behaviour (Q2): `VerticalScheme`
+
+The policy-facing action is planar (dx, dy) + binary gripper in every scheme; no dz.
+
+- `"hover-auto"` (**default**): move at `HOVER_Z`. A gripper change to closed runs descend to `GRASP_Z`, close, wait `ACTUATE_TICKS`, lift; a change to open runs descend to `PLACE_Z`, open, wait, lift. **Planar motion and gripper changes are blocked while a sequence runs**: the session records dx = dy = 0 and drops clicks meanwhile, and the scene ignores planar deltas in that time.
+- `"fixed-low"`: always at `GRASP_Z` (ramps down from home at `Z_STEP`); the jaws follow the gripper command at once.
+- `"hover-drop"`: like hover-auto for closing; opening opens the jaws at hover height at once.
+
+Measured on 30 seeded scripted demos per scheme (seeds 2000..2029, families same/left/right in turn, same seeds for every scheme; `q2.schemes`):
+
+| Scheme | Success | Pushed | Dropped | Not upright | Final distance to target, median | Ticks, median |
+| --- | --- | --- | --- | --- | --- | --- |
+| hover-auto | 30/30 | 0 | 0 | 0 | 5.39 mm | 258 |
+| fixed-low | 10/30 | 20 | 0 | 0 | 74.8 mm | 275 |
+| hover-drop | 30/30 | 0 | 0 | 0 | 3.17 mm | 225 |
+
+Definitions: success = the demo ended by automatic success detection; pushed = the block moved more than 5 mm in xy before the first close; dropped = lifted above z 0.075 and back below 0.07 while still commanded closed; not upright = no block axis within 5 degrees of vertical at the end. fixed-low drags the jaws into the block on the way to it; its 10 successes are drags along the table (0 lifts).
+
+**Decision: `"hover-auto"`.** Rule (recorded in the JSON): most successes, then fewest pushes, then fewest drops, then fewest blocks not upright; a remaining tie goes to hover-auto. hover-auto and hover-drop tie on every gated count. The tie-break is a design choice, not a measurement: hover-auto sets the block down, while a dropped block can bounce or tip, and the design doc's biggest risk is failures that look random. hover-drop was more accurate (median 3.17 mm against 5.39 mm) and about 33 ticks (0.66 s) shorter, so it stays selectable and is the alternative to try if hover-auto feels slow to a human.
+
+### State / action layout (`demo.ts`)
+
+One row per 50 Hz tick = 4 physics steps. `states[k]` is observed just BEFORE `actions[k]` is applied; `actions[k]` is exactly what `tick()` received at tick k. Values are quantised to 1 µm; −0 is written as 0.
+
+| Index | State (`STATE_LAYOUT`, `STATE_SIZE` = 9) | Index | Action (`ACTION_LAYOUT`, `ACTION_SIZE` = 3) |
+| --- | --- | --- | --- |
+| 0 | `ee_x` gripperframe x | 0 | `dx` commanded end-effector delta x, \|dx\| ≤ 0.005 |
+| 1 | `ee_y` | 1 | `dy` |
+| 2 | `ee_z` | 2 | `gripper` desired state, 0 open / 1 closed (`GRIPPER_ACTION_INDEX` = 2) |
+| 3 | `gripper_closed` jaws commanded closed 0/1 (`STATE_GRIPPER_INDEX`) | | |
+| 4..6 | `block_x`, `block_y`, `block_z` (block body) | | |
+| 7..8 | `target_x`, `target_y` | | |
+
+- `demosToDataset(demos): Dataset`: `inputs` = state rows, `targets` = action rows, `inputSize` 9, `outputSize` 3, `count` = total ticks, `binaryOutputs` = `[2]`. Passes `validateDataset` (gripper targets are exactly 0 or 1). Throws a RangeError if there are no ticks.
+- `RecordedDemo`: `{ actions: number[][], states: number[][], finalStateHash: string, endReason: "finish" | "success" | "cap" }`.
+
+### Session (`createPrototypeSession(scene)`)
+
+Contract members as documented in `prototypeApi.ts`; additions in `PrototypeSessionExt`: `scene` (typed as the ext scene), `scheme`, `autoSequenceActive`, `cursorTarget()`, `demos()`, `observe()`, and `divergenceReport()` returning the extended report.
+
+- **Fixed timestep.** Setters (`setCursorTarget`, `setKeys`, `toggleGripper`) only store values. `advance(n)` runs n ticks; each tick samples the input at the boundary: keys move the cursor target by `KEY_STEP` per held `KEY_*` bit (then the cursor target is clamped into the region, so held keys cannot run away), the cursor target is clamped into the region, the step from the commanded xy towards it is limited to length `MAX_EE_STEP`, quantised and clamped per axis; one queued toggle (at most `MAX_PENDING_TOGGLES` = 4 queue) flips the gripper command. While an automatic sequence runs the action is `[0, 0, current gripper]` and queued toggles are dropped. If recording, the state and the action are appended, then `scene.tick(action)`. So any chunking of `advance` gives identical results.
+- `startDemo()`: reset to home (same tick-0 stateHash every time), cursor target back to `HOME_EE`, queued toggles cleared, recording on. With `MAX_DEMOS_PER_FILE` demos kept it resets but does not record.
+- A demo ends on `finishDemo()` ("finish"; kept only if it has at least 1 tick), on automatic success ("success"), or after `MAX_DEMO_TICKS` = 3,000 recorded ticks ("cap"). `finalStateHash` = `stateHash()` after its last tick.
+- **Success**: after a tick, the gripper command and the jaws are open, no sequence runs, the block centre is within `SUCCESS_RADIUS` = 0.02 m (the marker radius) of the target centre in xy, its z is in [`SUCCESS_Z_MIN`, `SUCCESS_Z_MAX`] = [0.06, 0.07] (rest ≈ 0.0649), and its speed is ≤ `SUCCESS_MAX_SPEED` = 0.01 m/s, for `SUCCESS_HOLD_TICKS` = 5 consecutive ticks.
+- `exportDemos()` = `serializeDemoFile(demos, scheme)`. `importDemos(text)` validates with `parseDemoFile`, also rejects a file whose `scheme` differs from the scene's, refuses while recording, and on success REPLACES the demo list. It does **not** replay (a full file is up to 60,000 ticks, i.e. 60,000 × the tick cost in `q3NodeSide.tickCostUs`: seconds, not milliseconds); call `replayDemo` to verify a demo. Never throws.
+
+### Demo file v1
+
+```json
+{"format":"five-demos/demos","version":1,"scene":"assets/scenes/so101_prototype_web.xml","controlHz":50,"physicsStepsPerTick":4,"scheme":"hover-auto",
+ "stateLayout":["ee_x","ee_y","ee_z","gripper_closed","block_x","block_y","block_z","target_x","target_y"],"actionLayout":["dx","dy","gripper"],"demos":[
+{"actions":[[dx,dy,g],...],"states":[[...9 numbers],...],"finalStateHash":"16 hex","endReason":"success"}
+]}
+```
+
+`serializeDemoFile` writes exactly this key order, one demo per line, numbers in JavaScript's shortest round-trip form, trailing newline; export → parse → export is byte-identical (also checked on the worst-case file). `parseDemoFile(text)` never throws and returns `{ ok: true, scheme, demos }` or `{ ok: false, error }` with a one-line error naming the path, e.g. `demos[0].actions[20][2]: gripper must be 0 or 1, got 0.5`. Rules:
+
+- at most `MAX_DEMO_FILE_BYTES` = 8,000,000 (text length; a valid file is ASCII). The serializer's worst case, 20 demos × 3,000 ticks with every number at its longest form, is 6,481,905 B (`demoFile.bytes`), parses and round-trips byte-identically (`demoFile.parsesOk`, `demoFile.roundTripByteIdentical`); its parse time is `demoFile.parseMs`. The browser checks `File.size` against the same constant before it reads a picked file (see "Browser import guard" below);
+- valid JSON; root and each demo are objects with **exactly** the documented keys: unknown or extra keys are **rejected** (so `__proto__` and `constructor` are rejected as unknown keys; parsed objects are only read through own-property checks and copied into fresh arrays; no eval);
+- `format`, `version`, `scene`, `controlHz`, `physicsStepsPerTick`, `stateLayout`, `actionLayout` equal to this build's values; `scheme` one of `VERTICAL_SCHEMES`;
+- 0..20 demos; 1..3,000 ticks per demo; `states` and `actions` the same length, rows exactly 9 and 3 numbers;
+- every value a finite number (strings such as `"NaN"` are rejected; `1e400` parses to Infinity and is rejected); gripper action and `gripper_closed` exactly 0 or 1; |dx|, |dy| ≤ 0.005; |state| ≤ `STATE_ABS_MAX` = 10;
+- `finalStateHash` 16 lowercase hex digits; `endReason` one of `"finish"`, `"success"`, `"cap"`.
+
+**Replay**: `replayDemo(scene, demo)` resets to home, applies the actions one tick each and returns `stateHash()`. On a scene with the same scheme it equals `finalStateHash` bit for bit: 90 of 90 Q2 demos across the 3 schemes (`replayMismatches` = 0 for each scheme in `q2.schemes`; `gates.replayDeterminism.pass`).
+
+### Scripted demos (`scriptedDemos.ts`)
+
+- `planScriptedDemo(seed, family, options?): ScriptedPlan` (src/core `Rng`): start delay 0..25 ticks; per leg a cursor path from home to the grasp aim and from there to the release aim (aims = block / target ± `AIM_NOISE_M` = 3 mm per axis); lateral wobble `a1·4s(1−s) + a2·b2(s)` with |a1| + |a2| ≤ `WOBBLE_MAX_M` = 1 cm; speed `SPEED_NOMINAL` = 3 mm/tick × uniform(0.7, 1.3) per leg; with probability 1/2 one pause of 5..25 ticks in the middle half of a leg; reaction delays 3..12 ticks before each click. Families: `"same"` (straight + wobble), `"left"` / `"right"` (detour of `DETOUR_M` = 6.5 cm to the left/right of each leg at its middle, so at least 5.5 cm after wobble). No planned point leaves the region: `q4.kinematic.<kind>.plannedPointsOutsideRegion` = 0 for each of the 4 set kinds below (200 seeds × 5 plans each, 4,000 plans).
+  - `options?: ScriptedPlanOptions` (opt-in): `graspOffset?` / `releaseOffset?`, `readonly [number, number]` in metres, added to the grasp / release aim **after** the aim noise has been drawn. They add no Rng draws, so without options (or with both offsets undefined) a plan is bit-identical to earlier rounds (checked with a SHA-256 over 9,000 default plans and 3,000 synthetic-set plans, before and after the change). Each offset must be two finite numbers of length at most `MAX_AIM_OFFSET_M` = 0.05 m, otherwise `planScriptedDemo` throws. Points the offset pushes outside the region are counted in `outsideRegion`.
+- `runScriptedDemo(session, plan): ScriptedRunResult` drives the plan through `setCursorTarget` / `toggleGripper` / `advance(1)`, waits for arrival and for the automatic sequence, finishes the demo if it has not ended by itself, and reports `maxPushM`, `pushed`, `lifted`, `dropped`, `finalTargetDistanceM`, `finalUpright`.
+- `kinematicPhasePaths(plan)`: the planned cursor polylines as the two divergence phases, no physics.
+- `syntheticSetPlans(seed, kind)`: 5 plans, demo i with Rng seed `seed * 16 + i`; `syntheticSetFamilies(kind)` lists the families. Kinds (`AnySyntheticSetKind` = `SyntheticSetKind | SpreadSetKind`):
+  - `SyntheticSetKind` = `"same"` (5 × same) and `"3left2right"` (left, left, left, right, right): the original kinds, unchanged (no options passed).
+  - `SpreadSetKind` = `"same-spread"` and `"3left2right-spread"` (`SPREAD_SET_KINDS`; `isSpreadSetKind(kind)`): the same plans as the base kind (same families and Rng seeds), with demo i given `{ releaseOffset: SPREAD_RELEASE_OFFSETS[i] }` = (0, +0.018), (0, −0.018), (+0.018, 0), (−0.018, 0), (+0.0127, +0.0127) m: points on the circle of radius `SPREAD_RADIUS_M` = 0.018 m = 0.9 × `SUCCESS_RADIUS` around the target centre, on top of the 3 mm aim noise. Release aims of two demos are up to about 3.6 cm apart, the spread the 2 cm success radius allows. They exist to test that release spread inside the success area is not counted as a different route.
+  - The spread demos do not all pass the success test: simulated, 71 of 100 `"same-spread"` demos and 65 of 100 `"3left2right-spread"` demos ended in success (`q4.simulated.same-spread.successfulDemos`, `q4.simulated.3left2right-spread.successfulDemos`). Every other demo ended on the finish command with its block resting upright and not dropped, more than 2.0 cm from the target centre (that breakdown is a development measurement with a scratch script, not in the committed JSON); the largest final block distance is 0.02481 and 0.02519 m (`q4.simulated.<kind>.finalBlockToTargetM.max`): the release aim plus aim noise plus the block's offset in the jaws lands just outside the 2 cm radius. So the spread sets cover slightly more spread than successful demos can have.
+
+Costs for test budgets are in the JSON, not quoted here because they vary from run to run: `costsForQa.simulatedDemoMs` (one simulated scripted demo through the session, hover-auto, no replay; n = 30) and `costsForQa.kinematicPlanUs` (one `planScriptedDemo` call; n = 800, the 4 set kinds × 200 seeds). Replay runs the same ticks and was not timed separately. A 20-seed sweep of two synthetic kinds is 200 simulated demos, so it costs about 200 × the simulated-demo median, while the same sweep on kinematic paths costs about 200 × the plan median (microseconds each).
+
+### Route divergence (Q4, `divergence.ts`)
+
+- Phases from the gripper ACTION column (`actions[k][2]`, a level per tick: 0 = open, 1 = closed), anchored on the **longest released closed run** (`demoPhasePaths`):
+  - a closed run is a maximal run of ticks with `actions[k][2] = 1`; it starts at tick C (C = 0 or `actions[C-1][2] = 0`) and is released at tick R if `actions[R][2] = 0` and `actions[R-1][2] = 1`; a run still closed at the last tick is never released;
+  - the carry run is the released closed run whose gripperframe xy path over `states[C..R]` inclusive is the longest (sum of √(dx² + dy²) over consecutive state rows, in tick order); runs within `CARRY_TIE_M` = 1e-9 m (1 nm) of the longest count as tied and the **latest** tied run wins (the final release), so float rounding in the summed lengths never decides between two nominally equal runs;
+  - approach = gripperframe xy of `states[0..C]` inclusive; carry = `states[C..R]` inclusive. All other closed runs are ignored.
+  - Edge cases: no close at all → both phases missing. Closes, but no closed run is ever released → approach = `states[0..C']` where C' is the start of the last closed run, carry missing. A trailing closed run still closed at the last tick is never a carry candidate.
+  - Why: a first-close rule (first close, then the first open after it) turned a grasp retry (close, open at the block, close again) into a near-zero carry at the block. A final-release rule fixed the retry but broke the re-place correction (release short of the target, re-grasp, nudge it in): the approach became home → block → near the target and the carry only the nudge. A review check measured 4/10 divergent pairs and 1 demo outside the largest group for a same-route set plus one such demo, which ended in success (distances 0.065–0.069 m). Both corrections would have inflated the founder's Q4 number. The longest released run is the real carry in both cases, because the retry run at the block barely moves in xy and the nudge is shorter than the carry from the block. For a demo with exactly one close and one later open, every rule gives the same phases.
+  - Measured on probe sets built in the bench through the real session input path (`q4.probes.sets`; 4 same-route demos, `planScriptedDemo(500..503, "same")`, plus one correction demo; every demo ended in success): `grasp-retry` 0/10 (largest distance 0.01069 m); `re-place-2.8cm-short` (first release left the block 0.0309 m from the target, along the block-to-target line) 0/10; `re-place-2.8cm-y` (0.02836 m) 0/10; `re-place-3.5cm-y` (0.03494 m) 0/10; `release-pair-pm1.8cm` (two same-route demos released at the target ± 1.8 cm in y, both successful) 0/1 at 0.004085 m. The first-release distances are in `q4.probes.notes`. Gate: `gates.divergenceProbes`.
+  - A missing phase gives the pair `distance: null, divergent: true` (the per-phase entry in `phaseDistances` is null for the missing phase; the other phase's distance is still reported).
+- Each phase's gripperframe xy path (state columns 0, 1) is resampled by arc length to `RESAMPLE_POINTS` = 100 points (`resampleByArcLength`), so pauses and speed changes vanish. Two resampled phases are compared with `endpointDiscountedFrechet(ra, rb)` (both paths with the same N ≥ 2 points; throws otherwise):
+  - d0 = rb₀ − ra₀ and d1 = rb_{N−1} − ra_{N−1} (the start and end offset vectors);
+  - each is capped: c = d · min(1, `ENDPOINT_TOLERANCE_M` / |d|);
+  - shift_i = (1 − s_i) · c0 + s_i · c1, with s_i = i / (N − 1);
+  - a′_i = ra_i + shift_i / 2 and b′_i = rb_i − shift_i / 2;
+  - result = `discreteFrechet(a′, b′)`.
+
+  It is symmetric (swapping the paths gives the same value) and gives exactly 0 for identical paths. `discountedPhaseDistance(a, b)` resamples two raw phase paths and applies it; this is the per-phase distance the report uses. The pair distance is the maximum over the two phases. `phaseDistance(a, b)` (plain Fréchet of the resamplings, no discount) and `discreteFrechet` are unchanged and still exported.
+- **`ENDPOINT_TOLERANCE_M` = 0.04 m = 2 × `SUCCESS_RADIUS`**: the largest distance between the final block positions of two successful demos (block within 2 cm of the target); gripper release points can differ slightly more, because the block's offset in the jaws varies. Why: the discrete Fréchet distance pins the endpoints, so two successful same-route demos released at the target ± 1.8 cm measured 0.0360 m, above the threshold (a review check); release spread inside the success area counted as a different route. The discount removes start and end offsets up to 4 cm, spread linearly along the path, so the lateral shape in between (a detour to one side) still counts in full; any offset beyond 4 cm counts by its excess. Consequence, accepted: a whole route shifted rigidly by up to 4 cm (both ends offset alike) also counts as the same route. Scratch checks of the formula (not in the committed JSON): a 5 cm mid-route detour with the same endpoints gives 0.0495 m, equal to the plain Fréchet distance; a 6 cm parallel shift gives 0.0200 m.
+- **`THRESHOLD_M` = 0.03 m (one block width)**: with endpoint offsets discounted up to 4 cm, the generator's same-route demos differ only by their lateral wobble (at most 1 cm each; largest measured same-family distance 2.48 cm), and its 6.5 cm detours stay at least about 5.6 cm from a straight demo and about 7.5 cm from the opposite side; 3 cm sits between. The synthetic checks only show that the two generator families separate (any threshold from about 2.5 to 7.4 cm passes the committed gates; about 2.5 to 5.5 cm once straight-vs-detour pairs are included); they do not show 3 cm is right for human demos, where opposite mid-leg bows of about ±1.5 cm already reach 0.03 m. Report the pair distances, not only the flags. Divergent = distance > `THRESHOLD_M`.
+- `divergenceReport(demos)` / `divergenceReportFromPaths(paths)` return `DivergenceReportExt`: the contract's `DivergenceReport` (`metric`, `thresholdMetres`, `demoCount`, `pairs`, `divergentPairs`, `totalPairs`, `divergentFraction`, `largestConsistentGroup`, `demosOutsideLargestGroup`) plus `resamplePoints`, per pair `phaseDistances: [approach, carry]` (null = missing), and, after `demosOutsideLargestGroup`:
+  - `demosWithMissingPhase: number`: how many demos have a missing (null) approach or carry phase;
+  - `missingPhaseDemos: readonly number[]`: their indices, ascending;
+  - `endpointToleranceMetres: number` (= `ENDPOINT_TOLERANCE_M`, 0.04), the last field.
+
+  `metric` (`DIVERGENCE_METRIC`) names the discount and the phase rule. `totalPairs` = n(n − 1)/2, and exactly 0 (never −0) for fewer than 2 demos; `divergentFraction` is 0 when `totalPairs` is 0. The `npm run divergence` CLI prints this object as JSON and the browser's in-page report (`data-testid="divergence-report"`) shows the same object from the same function, so both carry the same fields. `divergenceReportFromPaths` throws for more than 20 demos (the demo-file limit). The largest mutually consistent group comes from `largestConsistentGroup(n, consistent)`: exhaustive search over all 2ⁿ subsets in increasing mask order, n ≤ 20; lowest indices win ties. `demoPhasePaths(demo)` exposes the phase split.
+- Validation (`q4`; `q4.pass`, `q4.kinematicPass`, `q4.simulatedPass`, `q4.timeWarpPass` all true; gate `gates.divergenceValidation`). Expected: "same" and "same-spread" sets 0/10 divergent; "3left2right" and "3left2right-spread" sets exactly 6/10 with 2 demos outside the largest group.
+
+  | Kind | Kinematic, 200 seeds: seeds as expected | Largest same-family distance (m) | Smallest cross-family distance (m) | Simulated, 20 seeds: seeds as expected | Successful demos | Largest same-family distance (m) | Smallest cross-family distance (m) |
+  |---|---|---|---|---|---|---|---|
+  | same | 200/200 | 0.01492 | – | 20/20 | 100/100 | 0.01455 | – |
+  | 3left2right | 200/200 | 0.01233 | 0.07525 | 20/20 | 100/100 | 0.01129 | 0.07506 |
+  | same-spread | 200/200 | 0.01482 | – | 20/20 | 71/100 | 0.01501 | – |
+  | 3left2right-spread | 200/200 | 0.02458 | 0.07477 | 20/20 | 65/100 | 0.02478 | 0.07769 |
+
+  JSON keys, per kind: `q4.kinematic.<kind>.seedsMatchingExpected`, `.maxSameFamilyDistanceM`, `.minCrossFamilyDistanceM`, `.divergentPairsHistogram`; `q4.simulated.<kind>.seedsMatchingExpected`, `.successfulDemos`, `.maxSameFamilyDistanceM`, `.minCrossFamilyDistanceM`, `.finalBlockToTargetM`, `.perSeed`. Time-warped kinematic copies (12 repeats of every 7th point as pauses, every segment subdivided in 3, every second point dropped) give identical flags and group sizes for all 4 kinds (`q4.timeWarpPass`).
+  - The tightest margin is "3left2right-spread": 2.46–2.48 cm between same-side detour demos released at different points of the 1.8 cm circle, against the 3 cm threshold. The likely cause: the planned detour is perpendicular to the leg's straight line, so moving the release point turns the whole leg and moves the detour bulge sideways, which the linear endpoint discount does not remove. Same-route demos without a detour stay at about 1.5 cm or less with or without spread (largest 0.01501 m, simulated "same-spread").
+  - Before the endpoint discount (the plain-Fréchet version, a scratch run on the same plans), the spread sets failed: kinematic "same-spread" gave 2–6 divergent pairs per seed (largest same-family distance 0.0415 m) and "3left2right-spread" 7–9 instead of 6; simulated, "same-spread" gave 3–5 and "3left2right-spread" 7–8 per seed.
+
+### Browser import guard (`src/web/main.ts`)
+
+Picked demo files are untrusted. Before the main thread reads a picked file, it compares `File.size` with `MAX_DEMO_FILE_BYTES` (8,000,000) and refuses a larger file with the one-line message `Import failed: file is <size> bytes, more than the limit of 8000000.` (shown in `data-testid="demo-import-error"`, `data-ok="false"`) without reading it or messaging the worker. Files within the limit are read with `File.text()` and sent to the worker, where `parseDemoFile` applies every rule above, the text-length limit included. `MAX_DEMO_FILE_BYTES` is defined in `prototypeApi.ts` (constants and types only, so the main-thread bundle pulls in no sim or MuJoCo code) and re-exported unchanged from `demo.ts`, so `import { MAX_DEMO_FILE_BYTES } from "src/sim/index.js"` (used by `scripts/divergence.ts`) still works. The CLI likewise checks the file's `stat` size before reading it.
+
+### Commands
+
+```sh
+npm run bench:proto                 # writes bench/results/prototype.json and bench/prototype/sample-*.demos.json (runs for tens of seconds)
+npm run bench:proto -- --check      # exit 1 if a gate fails: region reachability, tick p95 < 20 ms, divergence validation
+                                    #   (4 set kinds), divergence probes, chosen scheme >= 90% success, replay determinism, rate limit
+npm run divergence -- <demos.json>  # prints the JSON report; exit 0. Invalid or missing file: one line on stderr, exit 1.
+                                    #   (npm prints its own "> five-demos ..." banner on stdout; use `npm run --silent` for pure JSON)
+```
+
+Sample files (seed 0, written by the bench): `bench/prototype/sample-same.demos.json` (79,164 B; 0 of 10 pairs divergent) and `bench/prototype/sample-3left2right.demos.json` (101,815 B; 6 of 10, 2 demos outside the largest group).

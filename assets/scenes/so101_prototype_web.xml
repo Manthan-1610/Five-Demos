@@ -1,0 +1,49 @@
+<!--
+  Prototype scene (spike task 2, mouse control): the MODIFIED SO-101 web copy,
+  a ground plane, a fixed table in front of the arm (+x), one free 3 cm block
+  and a visual-only target marker.
+
+  Hand-written for task 2 (not generated). Same include + meshdir pattern as
+  so101_block_web.xml: the model is the modified copy in
+  ../so101_web/so101.xml (simplified visual meshes; see ../so101_web/SOURCE.md),
+  and the compiler element after the include points meshdir at the derived
+  meshes. <option> (timestep 0.005, implicitfast, elliptic cones) is NOT
+  overridden.
+
+  Layout (metres, world frame; the arm base sits at the origin, shoulder_pan
+  axis is vertical through x = 0.0388, y = 0):
+    floor   plane at z = 0
+    table   box centred (0.25, 0, 0.025), half-sizes (0.10, 0.15, 0.025): top at z = 0.05
+    block   box half-size 0.015 (3 cm cube), starts at (0.21, 0, 0.066), 1 mm above the table top.
+            Moved 4 cm towards the arm from the spike scene's (0.25, 0) so that the
+            home-to-block and block-to-target legs, and 6.5 cm detours either side of
+            them, fit inside the measured reachable region (src/sim/README.md, Prototype API).
+    target  visual-only flat cylinder (contype 0, conaffinity 0), radius 0.02, centred
+            at (0.28, 0.04), 0.5 mm above the table top.
+    home    keyframe: gripperframe at (0.28, -0.04, 0.10) (hover height), jaws open
+            (gripper 0.6 rad), wrist_roll 0. The arm joints were computed with the task-2
+            IK (src/sim/ik.ts) and rounded to 6 decimals; wrist_flex sits on its ctrlrange
+            limit 1.65806 and the jaws tilt about 7.7 degrees from straight down.
+-->
+<mujoco model="so101_prototype">
+  <include file="../so101_web/so101.xml"/>
+  <compiler meshdir="../so101_web/assets"/>
+
+  <worldbody>
+    <light name="top" pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" pos="0 0 0" rgba="0.2 0.3 0.4 1"/>
+    <geom name="table" type="box" pos="0.25 0 0.025" size="0.10 0.15 0.025" rgba="0.55 0.4 0.3 1"/>
+    <geom name="target" type="cylinder" pos="0.28 0.04 0.0505" size="0.02 0.0005" rgba="0.9 0.15 0.15 0.6"
+      contype="0" conaffinity="0" group="0"/>
+    <body name="block" pos="0.21 0 0.066">
+      <freejoint name="block_free"/>
+      <geom name="block" type="box" size="0.015 0.015 0.015" rgba="0.1 0.7 0.2 1"/>
+    </body>
+  </worldbody>
+
+  <keyframe>
+    <key name="home"
+      qpos="0.160357 0.204147 -0.426163 1.65806 0 0.6  0.21 0 0.066 1 0 0 0"
+      ctrl="0.160357 0.204147 -0.426163 1.65806 0 0.6"/>
+  </keyframe>
+</mujoco>

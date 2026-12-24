@@ -1,0 +1,393 @@
+{
+  "env": {
+    "date": "2026-12-23T22:34:23.714Z",
+    "commit": "69b7524428bc7825bc145c5c95349e7ae932a80e",
+    "dirty": true,
+    "node": "v22.17.1",
+    "os": "win32 10.0.26300 x64",
+    "osVersion": "Windows 11 Home Single Language",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "cpuCount": 16,
+    "totalMemoryBytes": 16931676160,
+    "bench": "bench/web-size.ts",
+    "command": "npm run size:web -- --check",
+    "outFile": "bench/results/web-size.json"
+  },
+  "units": "bytes; MB means decimal megabytes (1 MB = 1,000,000 bytes)",
+  "wireRule": "wireBytes = gzip-9 (node:zlib level 9) for .html/.js/.mjs/.css/.wasm/.xml/.json/.md/.txt/.svg files and the extension-less LICENSE/NOTICE text files, which a static host such as GitHub Pages gzips; the file size for pre-compressed .gz files, which are served as-is; the file size for any other file.",
+  "firstLoadRule": "index.html + the manifest entry chunk, its static imports, CSS and assets (the module worker) + the worker chunk's static imports and assets (mujoco.wasm) + PROTOTYPE_SHIPPED_PATHS (19 scene files). Dynamic imports excluded (Vite's empty stand-in for Node's 'module', fetched only under Node). Not counted: favicon request (404), the HTTP overhead.",
+  "files": [
+    {
+      "path": ".vite/manifest.json",
+      "rawBytes": 896,
+      "wireBytes": 303,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "LICENSE",
+      "rawBytes": 11358,
+      "wireBytes": 3928,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "NOTICE",
+      "rawBytes": 3420,
+      "wireBytes": 1373,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "assets/scenes/so101_prototype_web.xml",
+      "rawBytes": 2605,
+      "wireBytes": 1263,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/LICENSE",
+      "rawBytes": 11357,
+      "wireBytes": 3928,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "assets/so101_web/SOURCE.md",
+      "rawBytes": 14462,
+      "wireBytes": 5744,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "assets/so101_web/assets/base_motor_holder_so101_v1.obj.gz",
+      "rawBytes": 4028,
+      "wireBytes": 4028,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/base_so101_v2.obj.gz",
+      "rawBytes": 19768,
+      "wireBytes": 19768,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/motor_holder_so101_base_v1.obj.gz",
+      "rawBytes": 5324,
+      "wireBytes": 5324,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/motor_holder_so101_wrist_v1.obj.gz",
+      "rawBytes": 5812,
+      "wireBytes": 5812,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/moving_jaw_so101_gripper_part0_v1.stl.gz",
+      "rawBytes": 20504,
+      "wireBytes": 20504,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/moving_jaw_so101_gripper_part1_v1.stl.gz",
+      "rawBytes": 141511,
+      "wireBytes": 141511,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/moving_jaw_so101_v1.obj.gz",
+      "rawBytes": 9254,
+      "wireBytes": 9254,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/rotation_pitch_so101_v1.obj.gz",
+      "rawBytes": 12605,
+      "wireBytes": 12605,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/sts3215_03a_no_horn_v1.obj.gz",
+      "rawBytes": 7649,
+      "wireBytes": 7649,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/sts3215_03a_v1.obj.gz",
+      "rawBytes": 9010,
+      "wireBytes": 9010,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/under_arm_so101_v1.obj.gz",
+      "rawBytes": 16776,
+      "wireBytes": 16776,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/upper_arm_so101_v1.obj.gz",
+      "rawBytes": 16366,
+      "wireBytes": 16366,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/waveshare_mounting_plate_so101_v2.obj.gz",
+      "rawBytes": 1448,
+      "wireBytes": 1448,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/wrist_roll_follower_so101_camera_mount.stl.gz",
+      "rawBytes": 55796,
+      "wireBytes": 55796,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl.gz",
+      "rawBytes": 29645,
+      "wireBytes": 29645,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/wrist_roll_follower_so101_v1.obj.gz",
+      "rawBytes": 14651,
+      "wireBytes": 14651,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj.gz",
+      "rawBytes": 12565,
+      "wireBytes": 12565,
+      "wireEncoding": "pre-compressed .gz, served as-is",
+      "firstLoad": true
+    },
+    {
+      "path": "assets/so101_web/so101.xml",
+      "rawBytes": 17155,
+      "wireBytes": 3453,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "bundle/__vite-browser-external-CvyMLWBY.js",
+      "rawBytes": 109,
+      "wireBytes": 123,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": false
+    },
+    {
+      "path": "bundle/index-DsEeaWD_.js",
+      "rawBytes": 558213,
+      "wireBytes": 138058,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "bundle/mujoco-Bb32uRju.wasm",
+      "rawBytes": 6143410,
+      "wireBytes": 1757623,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "bundle/worker-D2X5bHIp.js",
+      "rawBytes": 137970,
+      "wireBytes": 45322,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "index.html",
+      "rawBytes": 2135,
+      "wireBytes": 970,
+      "wireEncoding": "gzip-9 by the host",
+      "firstLoad": true
+    },
+    {
+      "path": "licenses/three.LICENSE",
+      "rawBytes": 1081,
+      "wireBytes": 1081,
+      "wireEncoding": "none: the host serves it uncompressed",
+      "firstLoad": false
+    }
+  ],
+  "totals": {
+    "all": {
+      "files": 30,
+      "rawBytes": 7286883,
+      "wireBytes": 2345881
+    },
+    "byGroup": {
+      "bundle": {
+        "files": 4,
+        "rawBytes": 6839702,
+        "wireBytes": 1941126
+      },
+      "sceneFiles": {
+        "files": 19,
+        "rawBytes": 402472,
+        "wireBytes": 387428
+      },
+      "other": {
+        "files": 7,
+        "rawBytes": 44709,
+        "wireBytes": 17327
+      }
+    }
+  },
+  "firstLoad": {
+    "files": [
+      "assets/scenes/so101_prototype_web.xml",
+      "assets/so101_web/assets/base_motor_holder_so101_v1.obj.gz",
+      "assets/so101_web/assets/base_so101_v2.obj.gz",
+      "assets/so101_web/assets/motor_holder_so101_base_v1.obj.gz",
+      "assets/so101_web/assets/motor_holder_so101_wrist_v1.obj.gz",
+      "assets/so101_web/assets/moving_jaw_so101_gripper_part0_v1.stl.gz",
+      "assets/so101_web/assets/moving_jaw_so101_gripper_part1_v1.stl.gz",
+      "assets/so101_web/assets/moving_jaw_so101_v1.obj.gz",
+      "assets/so101_web/assets/rotation_pitch_so101_v1.obj.gz",
+      "assets/so101_web/assets/sts3215_03a_no_horn_v1.obj.gz",
+      "assets/so101_web/assets/sts3215_03a_v1.obj.gz",
+      "assets/so101_web/assets/under_arm_so101_v1.obj.gz",
+      "assets/so101_web/assets/upper_arm_so101_v1.obj.gz",
+      "assets/so101_web/assets/waveshare_mounting_plate_so101_v2.obj.gz",
+      "assets/so101_web/assets/wrist_roll_follower_so101_camera_mount.stl.gz",
+      "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl.gz",
+      "assets/so101_web/assets/wrist_roll_follower_so101_v1.obj.gz",
+      "assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj.gz",
+      "assets/so101_web/so101.xml",
+      "bundle/index-DsEeaWD_.js",
+      "bundle/mujoco-Bb32uRju.wasm",
+      "bundle/worker-D2X5bHIp.js",
+      "index.html"
+    ],
+    "missing": [],
+    "fileCount": 23,
+    "rawBytes": 7244200,
+    "wireBytes": 2329401,
+    "budgetBytes": 5000000,
+    "goBytes": 4000000,
+    "verdict": "GO",
+    "withinBudget": true,
+    "go": true
+  },
+  "shippedSceneFiles": {
+    "rule": "SHA-256 of each PROTOTYPE_SHIPPED_PATHS file in dist/ equals the repo copy",
+    "allIdentical": true,
+    "mismatches": [],
+    "files": [
+      {
+        "path": "assets/scenes/so101_prototype_web.xml",
+        "sha256": "02e4f8b6ac6b3fe57bff84489f279e2aa4b181e1c05a47338b354a2b7f211cc0",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/base_motor_holder_so101_v1.obj.gz",
+        "sha256": "842367dc63ac41c789b44a0014367c91c824c11ad9eeef55fa8c549ef79ff93e",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/base_so101_v2.obj.gz",
+        "sha256": "5369dadf86432a83f92875415369e93ef37d170d8b93f7ecdaba4449212a69b9",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/motor_holder_so101_base_v1.obj.gz",
+        "sha256": "b9c74d909cc65f415404f28ff8b3a2834f5731ad4f7d9c4d92fa775c3db3b0a8",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/motor_holder_so101_wrist_v1.obj.gz",
+        "sha256": "e80cf4104cfee2384ed913a4a8ed75f51f7b2c8d38846a687c61a4a4c1978709",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/moving_jaw_so101_gripper_part0_v1.stl.gz",
+        "sha256": "cc4422ed8b19dc2a716ebe94147da484e4ed2593a78b5f88127b4d12c77605ed",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/moving_jaw_so101_gripper_part1_v1.stl.gz",
+        "sha256": "09b9d1731ffb5fbcf49012e969f4ad57f6927837e58a9759dc348d67097c05fc",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/moving_jaw_so101_v1.obj.gz",
+        "sha256": "ccdf6f2aec0f0a46492d07898795476ab67c3dea6c1bb380815ad69cbda41ac8",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/rotation_pitch_so101_v1.obj.gz",
+        "sha256": "2833ec14dc0cb94ce971c594105976b9ceb744f610172fe8076a0e3e3a3b41f7",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/sts3215_03a_no_horn_v1.obj.gz",
+        "sha256": "cbeb03823ebc16043bd1c7be2bb6421aa811e62a70a29ae33a2d91a30a907291",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/sts3215_03a_v1.obj.gz",
+        "sha256": "b32ada93751a4788cbcb9d1524d9a160f7114a1b52f9bacfa8706e60089d84ec",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/under_arm_so101_v1.obj.gz",
+        "sha256": "1057092061a45cc8b2470913edaf06747a10abd584da7766a494fbdeea669630",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/upper_arm_so101_v1.obj.gz",
+        "sha256": "e23688f05fcff2b8f603c25237bddafd43abee615d13d3591598bf2a39b96555",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/waveshare_mounting_plate_so101_v2.obj.gz",
+        "sha256": "588423033af3622eff8ccf88ddfee464582ddee632f16f86ad977139275a6f01",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/wrist_roll_follower_so101_camera_mount.stl.gz",
+        "sha256": "15d09acf0c6dddb4c0bbc95065454cf6f69052bdcd78e9a2c3dc9d9b9bec5afc",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/wrist_roll_follower_so101_gripper_part0_v1.stl.gz",
+        "sha256": "4f56f0d9970eca14e2b6cd5d4b4ff73b5197d2fa2738d4f2fa313fb53c9a401b",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/wrist_roll_follower_so101_v1.obj.gz",
+        "sha256": "44ba6be93a587faec22f662fc7df0edfd1d5f10d3cb985262a32664268cbdfa5",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/assets/wrist_roll_pitch_so101_v2.obj.gz",
+        "sha256": "12f57e917f376e9ce67771907cff1e71653c37c188d7cfef8aab70046d91eb7f",
+        "identical": true
+      },
+      {
+        "path": "assets/so101_web/so101.xml",
+        "sha256": "3d16055ece09e512441e0630f11eef2bdfac59918833ab6762d0149f35ab24e8",
+        "identical": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "label": "headless Chromium, no GPU: not the 60 fps verdict",
+  "env": {
+    "date": "2026-12-23T21:14:59.269Z",
+    "commit": "69b7524428bc7825bc145c5c95349e7ae932a80e",
+    "dirty": true,
+    "node": "v22.17.1",
+    "os": "win32 10.0.26300 x64",
+    "osVersion": "Windows 11 Home Single Language",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "cpuCount": 16,
+    "totalMemoryBytes": 16931676160,
+    "bench": "bench/frames.ts",
+    "command": "npm run bench:frames",
+    "outFile": "bench/results/frames.headless.json",
+    "browser": "chromium 161.0.8219.4 (Playwright, headless)",
+    "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "pageSoftwareRendering": true,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "deviceScaleFactor": 1
+  },
+  "method": {
+    "warmupMs": 1500,
+    "durationMs": 10000,
+    "measuredMs": 10361.8,
+    "mouseMoves": 296,
+    "movePeriodMs": 16.667,
+    "path": "Lissajous over the table top: x = 0.25 + 0.07 sin(2 pi t / 5 s), y = 0.11 sin(2 pi t / 3.3 s), z = 0.05 (world metres), projected to client pixels by the page camera",
+    "frameInterval": "difference of consecutive requestAnimationFrame timestamps (window.__fiveDemos.frameStats.intervalsMs)",
+    "latency": "per input event: from the event time (event.timeStamp, performance.now clock) to performance.now() right after the first renderer.render() that draws a worker pose whose appliedSeq >= the input's seq (window.__fiveDemos.latencyMs)",
+    "inputToPose": "per input: from the event time to the arrival on the main thread of the first worker pose whose appliedSeq >= the input's seq (window.__fiveDemos.inputToPoseMs); the part of the latency before waiting for rAF and rendering",
+    "inputDispatch": "per input event: handler performance.now() minus event.timeStamp (window.__fiveDemos.inputDispatchMs): how long the browser held the event before dispatching it; part of inputToPose",
+    "workerTick": "worker: (performance.now() after session.advance(n) - before) / n, in microseconds, one sample per wake that ran ticks; non-isolated Chromium workers clamp performance.now() to 100 us (window.__fiveDemos.workerTickUs)"
+  },
+  "frames": {
+    "intervalsMs": {
+      "count": 307,
+      "median": 33.3,
+      "p95": 49.9,
+      "max": 50.1
+    },
+    "shareOver16_7ms": 0.9642,
+    "shareOver33ms": 0.9642,
+    "framesRendered": 307
+  },
+  "latencyMs": {
+    "count": 297,
+    "median": 65.3,
+    "p95": 70.8,
+    "max": 73.3
+  },
+  "inputToPoseMs": {
+    "count": 297,
+    "median": 64.8,
+    "p95": 70.2,
+    "max": 72.7
+  },
+  "inputDispatchMs": {
+    "count": 296,
+    "median": 31.6,
+    "p95": 34.8,
+    "max": 38
+  },
+  "workerTickUs": {
+    "count": 518,
+    "median": 500,
+    "p95": 1300,
+    "max": 12500,
+    "tickPeriodUs": 20000
+  },
+  "simulation": {
+    "ticks": 518,
+    "simulatedSeconds": 10.36,
+    "realTimeFactor": 1,
+    "droppedTicks": 0
+  },
+  "q3ReportOnlyTarget": {
+    "rule": "input-to-motion latency median <= 50 ms (report-only; headless software rendering)",
+    "targetMs": 50,
+    "medianMs": 65.3,
+    "met": false
+  },
+  "consoleErrors": []
+}

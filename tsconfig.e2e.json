@@ -1,0 +1,13 @@
+{
+  // Playwright-driving code: QA's e2e/** and playwright.config.ts, plus
+  // bench/frames.ts (always present, so tsc never fails with "No inputs were
+  // found" while e2e/ is empty). Node + DOM types: page.evaluate callbacks
+  // run in the browser.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["e2e", "playwright.config.ts", "bench/frames.ts"],
+  "exclude": []
+}

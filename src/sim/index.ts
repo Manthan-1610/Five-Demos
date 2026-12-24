@@ -383,3 +383,44 @@ export function loadSpikeScene(
     if (scene === undefined) model.delete();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Spike task 2: mouse-control prototype. Added below; nothing above changed.
+// See src/sim/README.md, "Prototype API".
+
+import { PROTOTYPE_SCENE_PATH as PROTOTYPE_SCENE_XML } from "./prototypeApi.js";
+import {
+  checkPrototypeLoad,
+  prototypeSceneFromModel,
+  type PrototypeSceneExt,
+  type PrototypeSceneOptions,
+} from "./prototype.js";
+
+export * from "./prototypeApi.js";
+export * from "./control.js";
+export * from "./ik.js";
+export * from "./prototype.js";
+export * from "./session.js";
+export * from "./demo.js";
+export * from "./divergence.js";
+export * from "./scriptedDemos.js";
+
+/**
+ * Loads the prototype scene (spike task 2). Same VFS rules as
+ * loadSpikeScene: files holds DECODED bytes keyed by repo-relative path
+ * (".gz" stripped) and must include PROTOTYPE_SCENE_PATH; files whose VFS
+ * copy is already identical are not rewritten. options.scheme picks the
+ * vertical behaviour (default DEFAULT_VERTICAL_SCHEME). The scene starts at
+ * keyframe "home". Throws "MuJoCo Error: Loading error: ..." if the XML does
+ * not compile.
+ */
+export function loadPrototypeScene(
+  mj: MujocoModule,
+  files: ReadonlyMap<string, Uint8Array>,
+  options: PrototypeSceneOptions = {},
+): PrototypeSceneExt {
+  const scheme = checkPrototypeLoad(files, options);
+  writeFiles(mj, files);
+  const model = mj.MjModel.from_xml_path("/" + PROTOTYPE_SCENE_XML);
+  return prototypeSceneFromModel(mj, model, scheme);
+}

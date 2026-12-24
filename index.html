@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Five Demos: mouse-control prototype (spike task 2)</title>
+    <style>
+      html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; font-size: 14px; }
+      body { display: flex; flex-direction: column; }
+      #strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #ccc; }
+      #main { flex: 1; display: flex; min-height: 0; }
+      canvas { flex: 1; min-width: 0; width: 100%; height: 100%; display: block; outline: none; }
+      canvas:focus-visible { outline: 2px solid #1565c0; outline-offset: -2px; }
+      #side { width: 320px; overflow: auto; border-left: 1px solid #ccc; padding: 6px 8px; }
+      pre { font-size: 11px; white-space: pre-wrap; }
+      .hint { color: #555; }
+    </style>
+  </head>
+  <body>
+    <div id="strip">
+      <button type="button" data-testid="demo-start">Start demo</button>
+      <button type="button" data-testid="demo-finish">Finish demo</button>
+      <button type="button" data-testid="demo-undo">Undo last demo</button>
+      <button type="button" data-testid="demo-export">Export demos</button>
+      <button type="button" data-testid="demo-import">Import demos</button>
+      <input type="file" accept=".json,application/json" data-testid="demo-import-file" hidden />
+      <span data-testid="status" role="status" aria-live="polite"></span>
+      <span data-testid="demo-import-error" role="alert"></span>
+    </div>
+    <div id="main">
+      <canvas data-testid="scene" tabindex="0" aria-label="Robot arm scene. Move the mouse over the table to steer the gripper, click to open or close it. With focus: arrow keys move, space toggles the gripper."></canvas>
+      <div id="side">
+        <p class="hint">Mouse: move over the table to steer; click to open/close the gripper. Keyboard (click the scene first): arrows move (right = away from the robot, up = away from you), space toggles the gripper.</p>
+        <h3>Route divergence</h3>
+        <pre data-testid="divergence-report"></pre>
+      </div>
+    </div>
+    <script type="module" src="./src/web/main.ts"></script>
+  </body>
+</html>
