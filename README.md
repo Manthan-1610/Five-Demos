@@ -23,7 +23,7 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `tsconfig.web.json`, `tsconfig.e2e.json` | Give `src/web/` DOM and WebWorker types, and `e2e/` DOM and Node types, without giving DOM types to `src/core` or `src/sim`. |
 | `public/` | `NOTICE`, copied into the build, listing the third-party software in the web build and where each licence text is. |
 | `assets/scenes/so101_prototype_web.xml` | The prototype scene: the web model, table and 3 cm block (moved to (0.21, 0)), plus a visual-only target marker and a `home` keyframe. |
-| `scripts/divergence.ts` | The `npm run divergence` CLI: validates an exported demo file and prints its route-divergence report. |
+| `scripts/divergence.ts`, `scripts/route-shapes.ts` | The `npm run divergence` CLI, which validates an exported demo file and prints its route-divergence report, and `npm run route-shapes`, which replays each demo and reports how its approach and carry paths bend. |
 | `test/sim/prototype/` | Prototype tests: IK, recorder layout, replay determinism, hostile demo files, the divergence metric and its CLI. |
 | `e2e/`, `playwright.config.ts` | Chromium-only Playwright smoke and end-to-end tests (`npm run e2e`). Not part of `npm test`. |
 | `bench/prototype.bench.ts`, `bench/web-size.ts`, `bench/frames.ts` | Task-2 measurements: IK, reachability, vertical schemes, tick cost and divergence validation; the size of the web build; headless frame timing and input latency. |
@@ -66,6 +66,8 @@ npm run e2e         # build, then the Playwright Chromium tests; first run `npx 
 npm run divergence -- <demos.json>
                     # print the route-divergence report of an exported demo file as JSON;
                     #   an invalid file prints one line and exits 1 (`npm run --silent` for pure JSON)
+npm run route-shapes -- <demos.json>
+                    # replay each demo and report how its approach and carry paths bend, plus per-phase pair distances
 npm run bench:proto # IK, reachability, vertical schemes, tick cost and divergence validation
                     #   -> bench/results/prototype.json; add -- --check to exit 1 if a gate fails
 npm run size:web    # after build: raw and wire bytes of every file in dist/ -> bench/results/web-size.json;
@@ -120,10 +122,10 @@ The spike built the smallest browser prototype in which a person steers the SO-1
 | Q1: can the gripper follow the cursor? | IK (damped least squares on `mj_jacSite`, scratch `MjData`) reaches 603/651 table grid points at grasp height and 508/651 at hover height. The cursor is clamped to a 360-point region that is reachable throughout. Tracking takes at most 5 iterations; the largest arm joint step is 0.034 rad per tick against a 0.1 rad limit. | **GO** inside the clamp region |
 | Q2: pick and place with planar motion plus a click? | 30 seeded scripted demos per scheme: **hover-auto** (a click runs an automatic descend–grasp–lift or descend–release–lift) 30/30; hover-drop 30/30; fixed-low 10/30. hover-auto was chosen over hover-drop by design judgement. | **GO (scripted demos)**; human aim tolerance not measured |
 | Q3: does it feel direct? | A 50 Hz tick costs a p95 of 406 µs in Node (2% of the period). Headless software-rendered Chromium: 33.3 ms frames, 65.3 ms median input-to-render-submit latency (a lower bound). | Simulation **GO**; 60 fps and feel need a real GPU and a human |
-| Q4: how often do 5 demos take different routes? | A deterministic metric (per-phase Fréchet distance, threshold 0.03 m) separates the generator's same-route and 3-left/2-right sets in every seed. | Tooling **ready**; the human number is the founder's step |
+| Q4: how often do 5 demos take different routes? | A deterministic metric (per-phase Fréchet distance, threshold 0.03 m) separates the generator's same-route and 3-left/2-right sets in every seed. The founder's 5 demos (one expert set): 10/10 pairs divergent. Part of that is a page artifact: the cursor entering from the Start button sends the gripper towards a corner first. Part is real: on the carry, 9 of 10 pairs are over 3 cm, with 4 carries on one side of the straight line and 1 on the other. That is the precondition of the averaged-demos trap; its effect on training is untested. | Tooling **ready**; founder smoke test done; non-expert sets in week 2 |
 | First load | 2,329,401 B on the wire, if the host gzips `mujoco.wasm` (6.7 MB if not) | **GO** (5 MB budget) |
 
-**Needs a human:** the real 5-demo divergence number, whether mouse control feels direct, and 60 fps on a real GPU (spike task 4).
+**Needs a human:** the divergence of non-expert demos (week 2), whether mouse control feels direct to first-time players (the founder found it intuitive), and 60 fps on a real GPU (spike task 4).
 
 `npm test` now runs 29 files: 468 passed, 2 skipped and 1 expected fail, a known rounding nit in the cursor clamp kept as `it.fails`. The Chromium e2e tests (`npm run e2e`) are separate. CI also runs `npm run build` on all three OSes and a `web-e2e` job on ubuntu-latest.
 

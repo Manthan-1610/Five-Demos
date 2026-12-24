@@ -21,6 +21,7 @@
     "preview": "vite preview",
     "e2e": "npm run build && playwright test",
     "divergence": "tsx scripts/divergence.ts",
+    "route-shapes": "tsx scripts/route-shapes.ts",
     "bench:proto": "tsx bench/prototype.bench.ts",
     "size:web": "tsx bench/web-size.ts",
     "bench:frames": "tsx bench/frames.ts",

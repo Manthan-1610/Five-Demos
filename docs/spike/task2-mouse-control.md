@@ -12,12 +12,13 @@ It also measures how often five demos take clearly different routes. It answers 
 
 It is not the MVP UI: there is no Preact, no training, no heatmap and no share links.
 
-Every number here comes from one of three places:
+Every number here comes from one of four places:
 - the bench JSON in `bench/results/`, given with its key path;
 - a code constant;
-- a check run while reviewing this spike, which is marked as *review check* because it is not in the JSON. Review checks were run with uncommitted scratch scripts and cannot be reproduced from the repo, so treat them as indicative.
+- a check run while reviewing this spike, which is marked as *review check* because it is not in the JSON. Review checks were run with uncommitted scratch scripts and cannot be reproduced from the repo, so treat them as indicative;
+- the founder's 5 recorded demos, the only human measurement, in [Founder result](#founder-result).
 
-None of the numbers is a human measurement. [Not measured](#not-measured-and-needs-a-human) lists what only a human or a real GPU can answer. The founder's 5-demo procedure is in [Founder steps](#founder-steps).
+[Not measured](#not-measured-and-needs-a-human) lists what still needs a human or a real GPU. The procedure for recording demos is in [Founder steps](#founder-steps).
 
 Raw results: [prototype.json](../../bench/results/prototype.json), [web-size.json](../../bench/results/web-size.json) and [frames.headless.json](../../bench/results/frames.headless.json).
 
@@ -41,7 +42,7 @@ The block sits 4 cm closer to the arm than in the spike scene. This keeps both l
 | Q1 IK reach and smoothness | IK reaches 603 of 651 table grid points at grasp height and 508 of 651 at hover height. The cursor is clamped to a 360-point region (55% of the table grid), and every point in it is reachable at both heights. IK converges within 5 iterations while tracking. The largest arm joint step per tick is 0.034 rad, against a limit of 0.1 rad. | **GO** inside the clamp region |
 | Q2 grasp and place | Over 30 seeded *scripted* demos per scheme: hover-auto succeeds 30/30, hover-drop 30/30 and fixed-low 10/30. | **GO (scripted demos)** with hover-auto. Human aim tolerance is not measured. |
 | Q3 directness | One 50 Hz tick costs 406 µs at the p95 in Node, against a 20,000 µs budget. Headless, software-rendered Chromium gives 33.3 ms frames and 65.3 ms median input-to-render-submit latency. | Simulation cost **GO**. 60 fps and felt directness need a real GPU and a human. |
-| Q4 route divergence | The metric (threshold 0.03 m) separated the generator's same-route and 3-left/2-right sets in every seed. | Tooling **ready**. The human number is **not measured**. |
+| Q4 route divergence | The metric (threshold 0.03 m) separated the generator's same-route and 3-left/2-right sets in every seed. The founder's 5 demos: **10 of 10 pairs divergent**. Part of that comes from a page artifact in the approach; the carry routes also differ (9 of 10 pairs over 3 cm). See [Founder result](#founder-result). | Tooling **ready**. The founder's smoke test is recorded; the non-expert measurement is still to come. |
 | First-load size | 2,329,401 B on the wire across 23 files | **GO** against the 5,000,000 B budget, if the host gzips `mujoco.wasm` |
 
 All 7 gates in `prototype.json` `gates` pass. `npm run bench:proto -- --check` exits 1 if any gate fails.
@@ -214,7 +215,7 @@ The founder may override the choice. hover-drop stays selectable and is the one 
 
 ## Q4: route divergence
 
-**Answer.** The tooling is ready, but the human number is not measured.
+**Answer.** The tooling is ready. The founder's 5 demos gave 10 of 10 pairs divergent ([Founder result](#founder-result)). That is one expert set; the non-expert measurement is still to come.
 - **Validation.** In every seed, the metric (threshold 0.03 m) separates the generator's same-route sets (0 of 10 pairs divergent) from its 3-left/2-right sets (exactly 6 of 10).
 - **What validation does not show.** It does not show that 0.03 m is the right threshold for *human* demos, whose detours may fall anywhere between the generator's 1 cm wobble and its 6.5 cm detour.
 - **What to report.** For the founder's set, report the 10 pair distances, not only the flags.
@@ -325,8 +326,8 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 
 ## Not measured and needs a human
 
-1. **The real 5-demo divergence number.** See [Founder steps](#founder-steps). The founder is not a first-time player, so their set is an expert's smoke test. The real measurement is the same report run on the five non-expert testers' demos in week 2 (design doc, Risks).
-2. **Felt directness**, including how much grasp aim error a person makes under the oblique camera, and whether the 0.25 m/s cursor-follow cap feels sluggish.
+1. **The real 5-demo divergence number.** The founder's smoke test is recorded in [Founder result](#founder-result): 10 of 10 pairs divergent. The founder is not a first-time player. The real measurement is the same report run on the five non-expert testers' demos in week 2 (design doc, Risks).
+2. **Felt directness for first-time players.** The founder found the controls intuitive and grasped first time in all 5 demos. Still to check with non-experts: how much grasp aim error a person makes under the oblique camera, and whether the 0.25 m/s cursor-follow cap feels sluggish.
 3. **60 fps and true input-to-display latency on a real GPU** (spike task 4).
 4. **Other browsers:** Firefox, WebKit and browser golden hashes (spike task 4).
 5. **The `Content-Encoding` the real deploy serves** for `mujoco.wasm` and the `.gz` meshes.
@@ -365,7 +366,83 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 
 ## Founder result
 
-Not recorded yet.
+**Recorded 2026-12-23 by the founder.** The file is [bench/prototype/founder-2026-12-23.demos.json](../../bench/prototype/founder-2026-12-23.demos.json), recorded with the hover-auto scheme. The founder knows the task and the controls, so this is an expert's smoke test (n = 1 person, 5 demos), not the measurement.
+
+**Setup.** The founder used `npm run dev` in a desktop browser. `webglRenderer` reported `ANGLE (Intel, Intel(R) UHD Graphics (0x00009A60) Direct3D11 vs_5_0 ps_5_0, D3D11)`, which suggests integrated hardware graphics. Three things were not recorded:
+- `softwareRendering`;
+- the browser name;
+- the frame rate.
+
+**Result: 10 of 10 pairs divergent.** `npm run divergence` gives the same report as the in-page panel:
+- `divergentPairs` 10 of 10 and `divergentFraction` 1;
+- a largest consistent group of 1 demo, so `demosOutsideLargestGroup` is 4;
+- `demosWithMissingPhase` 0.
+
+| Pair | 0–1 | 0–2 | 0–3 | 0–4 | 1–2 | 1–3 | 1–4 | 2–3 | 2–4 | 3–4 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Distance (cm) | 3.67 | 9.96 | 6.43 | 7.27 | 7.74 | 4.84 | 5.32 | 9.40 | 9.63 | 6.71 |
+| Approach / carry (cm) | 3.67 / 2.42 | 9.96 / 6.57 | 6.12 / 6.43 | 2.03 / 7.27 | 6.47 / 7.74 | 4.28 / 4.84 | 3.67 / 5.32 | 9.40 / 7.70 | 9.63 / 9.17 | 5.78 / 6.71 |
+
+**Per demo.** These figures come from `npm run route-shapes -- bench/prototype/founder-2026-12-23.demos.json`:
+- **Outcome.** All 5 demos ended in `success`. Each had one grasp and one release, and each replays to its stored `finalStateHash`.
+- **Durations** were 7.0, 7.4, 9.3, 10.2 and 9.6 s, 2,180 ticks in all.
+  - That is 87% of the ~2,500 samples the design doc's training budget assumes.
+  - 1,288 of those ticks (59%) have a zero xy action (*review check*, not in the route-shapes output). These are automatic sequences, idle ticks and pauses (see [Recorded data](#recorded-data)).
+- **Final block-to-target distances** were 12.0, 5.9, 3.7, 2.7 and 4.8 mm.
+
+How to read the table:
+- **Chord:** the straight-line distance from a phase's start to its end.
+- **Bow:** the largest perpendicular distance of the path from the chord.
+- **Sides of the block-to-target line:** "+y" is the side away from the camera, the same side of the line as the arm base. "−y" is the side towards the camera and home.
+
+| Demo | Approach: path / chord | Carry: path / chord | Carry: largest bow, +y side / −y side |
+| --- | ---: | ---: | --- |
+| 0 | 25.5 / 7.8 cm (3.3×) | 13.1 / 8.6 cm (1.5×) | 1.7 / 0.8 cm |
+| 1 | 39.6 / 8.4 cm (4.7×) | 14.0 / 8.0 cm (1.8×) | 3.7 / 0.0 cm |
+| 2 | 51.6 / 8.2 cm (6.3×) | 21.1 / 8.3 cm (2.5×) | 0.0 / 6.4 cm |
+| 3 | 41.3 / 8.2 cm (5.1×) | 25.1 / 8.4 cm (3.0×) | 7.1 / 0.1 cm |
+| 4 | 27.7 / 8.0 cm (3.5×) | 32.6 / 8.1 cm (4.0×) | 8.9 / 0.3 cm |
+
+**What it means.** Figures in points 1, 3 and 5 that are not in the route-shapes table are *review checks* on the per-tick `states` and `actions`.
+
+1. **Part of the approach spread comes from the page.**
+   - **What the data shows.**
+     - `startDemo()` resets the cursor target to home. The gripper then holds still until the first `pointermove` over the canvas: 22, 3, 6, 14 and 13 ticks of zero action.
+     - In all 5 demos the first moving action is identical, (−2.77, +4.16) mm. That is the 5 mm step from home towards (0.16, 0.14), the corner of the reach region.
+     - The gripper turns back towards the block at x 0.17–0.19 m, y 0.06–0.12 m.
+   - **Cause.** The **Start demo** button sits above the canvas's top-left corner. A cursor entering there maps to a table-plane point about 1 m away, beyond the table, and the reach clamp sends that point to its corner.
+   - **The rest is human aiming.**
+     - Demo 2 overshoots about 10 cm below the block (to y −0.103 m) before coming back. Demo 1 dips to y −0.035 m.
+     - A review check trimmed each approach to start at its turning point. 7 of 10 approach pairs still exceeded 3 cm.
+2. **The carry routes differ.**
+   - On the carry alone, 9 of 10 pairs are over 3 cm. Only 0–1, at 2.42 cm, is under.
+   - Four carries bow to the +y side: demo 0 only slightly, at 1.7 cm, and demos 1, 3 and 4 by 3.7, 7.1 and 8.9 cm. One carry, demo 2, bows 6.4 cm to the −y side.
+   - Demos 3 and 4 are not simple bows:
+     - demo 3 goes up, pauses, moves across at y ≈ 0.09 m and comes down;
+     - demo 4 loops back to near its start before going almost straight to the target.
+   - So the precondition of the design doc's averaged-demos trap appeared: the routes differ. The doc's premise that, with no obstacles, "the natural path is a straight line" did not hold in this one expert set. The founder knows about the trap and may have varied routes on purpose; the "Move casually" instruction does not rule that out.
+   - Whether behaviour cloning actually fails on these demos is untested. With a 4-to-1 split and nothing on the table between the routes, an MLP would probably follow the majority side.
+3. **For behaviour cloning, the more concrete risks in this data are:**
+   - **Zero actions.** 59% of ticks have a zero xy action.
+   - **Idle start.** The identical home state appears with zero actions 22, 3, 6, 14 and 13 times before each demo starts moving.
+   - **Pauses** in the middle of a carry.
+   - **The entry detour.** It is baked into every approach, so a policy would learn to head for (0.16, 0.14) first.
+4. **The threshold question is open.**
+   - Demos 1, 3 and 4 all bow to the +y side, yet their carries are 4.8–6.7 cm apart, because the bows differ in size and in where along the carry they peak.
+   - That is about 2–2.7 times the generator's largest same-route distance of 2.48 cm.
+   - Even so, demos 3 and 4 detour further than the generator's 6.5 cm "different route" (7.1 and 8.9 cm), and demo 2 nearly as far (6.4 cm).
+   - At 5.5 cm, the top of the usable range in [Threshold and why](#threshold-and-why), 7 of 10 pairs would still be divergent.
+   - So this set varies whatever the threshold. One expert set cannot say where the line should be for first-time players.
+   - A better measure for behaviour cloning would compare the demos' actions at nearby states, since that is what training averages. Which side of the line each demo passes is a simpler alternative, but it needs a dead-band and handling for loops like demo 4.
+5. **The controls felt good.** In the founder's words: "The controls where quite intuitive and we exactly know what does what. All in all it was a good experience."
+   - Every grasp worked at the first attempt.
+   - The founder's grasp offsets were at most 2.9 mm in x and 7.7 mm in y. That is inside the tolerance measured for + offsets (about 5 mm in x and 10 mm in y; Q2). The − directions were not tested, and demo 0's y offset was −7.7 mm.
+
+**Follow-ups.**
+- **Fix the entry detour.** Start steering, or start recording, only once the cursor's table point is inside the reach region or near the gripper. Alternatively, start each demo with a click on the scene.
+- **Prepare demos for training.** Mask the forced and idle ticks before training (see [Recorded data](#recorded-data)).
+- **Run both reports on the week-2 sessions.** Use `npm run divergence` and `npm run route-shapes` on the non-expert demos. Before then, decide how to define "different route" for human demos (a recalibrated threshold, or action disagreement at nearby states).
+- **Update the design doc.** In 'Learning design / Known trap', replace "the natural path is a straight line" with the measurement: in the founder's 5 demos, 1 carry in 5 went around the other side and only 1 was close to straight. Then list the zero-action share and the entry detour as data-quality risks.
 
 ## How to reproduce
 
@@ -378,6 +455,7 @@ npm run size:web -- --check         # after build: rewrites bench/results/web-si
 npm run bench:frames                # after build: headless Chromium, rewrites bench/results/frames.headless.json
 npm run e2e                         # build + Playwright Chromium tests (run `npx playwright install chromium` once)
 npm run --silent divergence -- bench/prototype/sample-same.demos.json
+npm run --silent route-shapes -- bench/prototype/founder-2026-12-23.demos.json   # per-demo route shapes, per-phase pair distances
 npm run dev                         # interactive prototype at http://localhost:5173/
 ```
 
