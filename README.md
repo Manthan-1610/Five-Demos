@@ -70,6 +70,7 @@ npm run dev         # Vite dev server, http://localhost:5173/
 npm run build       # static site in dist/ with relative URLs
 npm run preview     # serve dist/ on http://localhost:4173/ (fails if the port is taken)
 npm run e2e         # build, then the Playwright Chromium tests; first run `npx playwright install chromium`
+                    #   stop a running preview first: the tests need port 4173
 npm run divergence -- <demos.json>
                     # print the route-divergence report of an exported demo file as JSON;
                     #   an invalid file prints one line and exits 1 (`npm run --silent` for pure JSON)
@@ -88,6 +89,7 @@ npm run bench:frames  # after build: headless Chromium frame timing and input la
 npx playwright install chromium firefox webkit   # once: the browser builds the commands below use
 npm run preview         # after build: open http://localhost:4173/selfcheck.html and keep the tab visible
 npm run e2e:browsers    # build, then the smoke and self-check tests in Firefox and WebKit
+                        #   stop a running preview first: the tests need port 4173
 npm run bench:browsers  # build, then the self-check page headless in Chromium, Firefox and WebKit.
                         #   Overwrites the committed bench/results/browsers.json unless you pass --out
                         #   -- --out <file>       write the JSON to <file> instead

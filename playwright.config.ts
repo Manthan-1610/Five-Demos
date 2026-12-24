@@ -10,8 +10,9 @@
  *   (*.test.ts / *.spec.ts) never picks them up and `npm test` stays Node-only.
  * - webServer = build + preview: `vite preview` serves dist/ on port 4173
  *   with strictPort (vite.config.ts), so nothing else (e.g. bench:frames or
- *   bench:browsers) may hold that port while this runs. Locally an
- *   already-running preview is reused; on CI a fresh one is always started.
+ *   bench:browsers) may hold that port while this runs. A fresh preview is
+ *   always started, locally and on CI, so the tests never run on an old build.
+ *   A busy port stops the run with an error: stop a running preview first.
  * - Reports: list on the console, html in playwright-report/; traces and
  *   failure screenshots in test-results/. CI (.github/workflows/ci.yml, job
  *   web-e2e) uploads both folders on failure and also shows each failing test
@@ -63,7 +64,7 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run preview",
     url: BASE_URL,
-    reuseExistingServer: !CI,
+    reuseExistingServer: false,
     timeout: 240_000,
     stdout: "ignore",
     stderr: "pipe",

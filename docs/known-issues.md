@@ -6,48 +6,9 @@ Open bugs, hidden edge cases and architectural debt. The first list comes from a
 
 | When to fix | Entries |
 | --- | --- |
-| [Now](#now) (all small) | E1, E4, E5, E7, E8, E9 |
 | [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, D1, D2, D3 |
 | [Before the first deploy](#before-the-first-deploy) | E10, E11, E12, E13, D4 |
-| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, D5, D6 |
-
-## Now
-
-### E1. Undo during a recording deletes the previous good demo (high)
-- **Where:** `undoDemo` and `startDemo` in `src/sim/session.ts`; buttons in `src/web/main.ts`.
-- **Trigger:** finish demo 1, click Start demo, make a mistake, then click "Undo last demo" without clicking Finish.
-- **Effect:** demo 1 is lost for good. The bad demo keeps recording and is kept as training data. Also, clicking Start during a recording silently discards that recording.
-- **Fix:** while recording, Undo discards the current recording, resets the scene and leaves the kept demos alone. Change its label to say so. Disable Start demo while recording. Test both.
-
-### E4. A browser test can wait for something that can no longer happen (medium)
-- **Where:** `recordDemo` in `e2e/prototype.e2e.ts`.
-- **Trigger:** on an overloaded machine, 50 ticks (1 s) pass before the first check. The test waits for "recording and tick below 50", and the tick only goes up.
-- **Effect:** the test times out although the page is fine. It is the best candidate for the unexplained CI failure on `f5ba002`, but that link is not proven.
-- **Fix:** wait only for recording to be on.
-
-### E5. After Undo, Space deletes another demo instead of moving the gripper (medium)
-- **Where:** button handlers in `src/web/main.ts`. Only Start returns focus to the scene.
-- **Trigger:** click "Undo last demo", move the mouse over the scene, then press Space to grasp.
-- **Effect:** the Undo button still has keyboard focus, so Space presses it again and one more demo is lost.
-- **Fix:** return focus to the scene after mouse clicks on Finish, Undo and Export. Leave focus alone when the button was pressed from the keyboard. Add an e2e test.
-
-### E7. Arrow keys held during an automatic grasp move the arm afterwards (medium)
-- **Where:** `sampleAction` in `src/sim/session.ts`.
-- **Trigger:** press Space, hold an arrow key during the roughly 1 s sequence, and release it before the sequence ends.
-- **Effect:** the hidden target keeps moving. When the sequence ends, the arm travels there (7 to 9 cm in tests) with no key pressed, and the motion is recorded.
-- **Fix:** ignore arrow keys while a sequence is running. Leave mouse behaviour as it is.
-
-### E8. Local browser tests can test an old build (medium)
-- **Where:** `reuseExistingServer` in `playwright.config.ts`.
-- **Trigger:** leave `npm run preview` open, change the code, then run `npm run e2e`.
-- **Effect:** the tests reuse the open preview and skip the build, so they can pass on old code. CI is not affected.
-- **Fix:** set `reuseExistingServer` to `false`, so that a busy port is an error, and update the comment at the top of the file.
-
-### E9. The keyboard test can decide the arm has settled before it moves (low)
-- **Where:** `settle` in `e2e/prototype.e2e.ts`.
-- **Trigger:** a very slow machine, where the page sends no new position for most of the key hold, so two checks read the same tick.
-- **Effect:** the test fails although the arm moves a moment later. Seen once, on one CPU.
-- **Fix:** also require the tick to have advanced, as `waitArrive` in `e2e/hook.ts` does.
+| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E22, D5, D6, D7 |
 
 ## Before week-2 learning work
 
@@ -82,7 +43,7 @@ E2, E3, D1 and D3 belong together, as the first piece of the varied-block-start 
 ### D1. Only one block start is supported (medium)
 - **Where:** scene loading and reset in `src/sim/prototype.ts`, `replayDemo` in `src/sim/demo.ts`, and `src/sim/scriptedDemos.ts`.
 - **Effect:** the loader refuses any other start. If only that check were removed, demos from other starts would replay with the block in the wrong place.
-- **Fix:** let reset take an optional start and pass it through recording, replay and the scripted demos. Round the start to 1 micrometre with `quantize` before using it, or replay will not match. Replay can then read it from the first recorded state row, after checking that it is inside the reach region, so demo files can stay at version 1.
+- **Fix:** let reset take an optional start and pass it through recording, replay and the scripted demos. Round the start to 1 micrometre with `quantize` before using it, or replay will not match. Replay can then read it from the first recorded state row, after checking that it is inside the reach region, so demo files can stay at version 1. A discard also resets the scene, so decide whether the next try keeps the same start.
 
 ### D2. The default training settings are not the measured ones (medium)
 - **Where:** `DEFAULT_TRAIN_CONFIG` in `src/core/train.ts`.
@@ -108,30 +69,35 @@ All five are low severity.
 
 ## When that code is next changed
 
-All eight are low severity.
+All twelve are low severity.
 
 | Entry | Problem | Fix |
 | --- | --- | --- |
-| **E14.** `src/web/main.ts` | With 20 demos kept, Start demo resets the arm but does not record, and does not say why. | Disable Start at the limit, or show that the list is full. |
-| **E15.** `src/web/main.ts`, `src/web/renderer.ts` | The picture is squashed when the layout changes, and blurry after moving to a sharper screen. Steering stays accurate. | Resize whenever the canvas changes size, and update the pixel ratio. |
+| **E14.** `src/web/main.ts` | With 20 demos kept, Start demo resets the arm but does not record, and does not say why. The button still reads "Undo last demo", so a player who presses it to drop the failed try loses demo 20. | Show in the status line that the list is full. A tooltip on a disabled button does not work, because disabled buttons ignore the pointer. |
+| **E15.** `src/web/main.ts`, `src/web/renderer.ts` | The picture is squashed when the layout changes, and blurry after moving to a sharper screen. Steering stays accurate. The width of the Undo button is measured only once, at load, so a later font change can make the buttons after it move. | Resize whenever the canvas changes size, and update the pixel ratio. |
 | **E16.** `src/web/selfcheck/report.ts` | `selfcheck.html?sections=training,rollouts` can say PASS for wrong results. The default and goldens modes are not affected. | Use the built-in expected values when the goldens section is not requested. |
 | **E17.** `src/sim/divergence.ts` | The arm freezes for 0.1 to 0.2 s on demo buttons when about 20 similar demos are kept. | Recompute the route report only when the demo list changes. |
 | **E18.** `eslint.config.js` | The lint rule against clocks and random numbers misses the `globalThis.` form. No such code exists today. | Extend the rule and its tests. |
 | **E19.** `bench/web/browsersFile.ts` | The privacy clean-up also rewrites fixed fields for some user or computer names, so a finished benchmark is rejected. It fails loudly. | Clean only the free-text fields, and use replacement text that the pattern cannot match again. |
+| **E20.** `src/web/main.ts` | After a recording is discarded with the keyboard, focus stays on the button, which then reads "Undo last demo". Pressing Space more than half a second later, to grasp, deletes a kept demo. | Move focus to the scene after every discard, as Start does. The founder decides, because it changes keyboard behaviour. |
+| **E21.** `sampleAction` in `src/sim/session.ts` | An arrow key held while Start demo is clicked turns steering on. If the pointer then crosses the scene outside the reach region, the arm swings to the edge and the swing is recorded. | Clear held keys on reset, or let keys move the arm without turning on steering for far cursor positions. Fix together with E6. |
+| **E22.** `playwright.config.ts`, `e2e/prototype.e2e.ts` | If a program holds port 4173 but does not answer, the browser tests wait instead of failing at once. The keyboard test also holds each key for a fixed time, so it can fail if the page stalls for that long (reasoned, not reproduced). | Check the port before starting. Release the key after a number of ticks. |
 | **D5.** `src/sim/demo.ts` | Demos with injected noise have no place for both the intended action and the applied motion. | When noise is built, store a seed and amplitude per demo. This needs a new file version. |
 | **D6.** `src/web/selfcheck/goldens.ts` | The shipped self-check page imports `test/fixtures/planarTask.ts`. | Move the file into `src/core`, update its importers and the path in `test/web/mathFunctions.test.ts`, and stop `src` from importing `test`. |
+| **D7.** `undo` in `src/web/worker.ts`, `src/web/main.ts` | One command means both "discard" and "remove the last demo", and the worker decides which when it arrives. If the recording ends just before the click, or before the command arrives, the press removes the last kept demo instead, usually the one that just ended. The page ignores repeated presses after a discard. A double-click that begins just after a demo ended by itself still removes two demos. | Add a separate `discard` command that carries the number of kept demos the page showed. Do it when the learning work next changes the worker. |
 
 ## Known before the audit
 
 - **Cursor clamp rounding.** `clampToReachRegion` can land just outside the region. It is kept as an `it.fails` test.
 - **Toy task.** One training seed in five fails.
-- **Unexplained CI failure.** `web-e2e` failed once on `f5ba002`. See E4 and E9.
+- **Unexplained CI failure.** `web-e2e` failed once on `f5ba002`. Two fragile waits in the browser tests were fixed afterwards; a link to that failure is unproven.
 - **`bench:browsers`.** It can hang, a crash can hide a mismatch, and its validator accepts reduced workloads.
 - **CI actions** are not pinned to commit SHAs.
 - **Licences.** `public/NOTICE` has 9 `[UNVERIFIED]` entries. This blocks any public deploy; see Licensing in [the prototype report](spike/task2-mouse-control.md).
 
 ## What the audit did not cover
 
+- The operating system's own double-clicks and key repeat; the tests imitate both.
 - Real Safari, macOS keyboards, touch, screen readers and slow laptops.
 - A real deploy, including how long the host caches files.
 - Whether a trained policy succeeds from varied block starts.

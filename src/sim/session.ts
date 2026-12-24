@@ -10,9 +10,10 @@
  * then advance(b) gives the same states as advance(a + b): how a caller
  * chunks ticks (rendering pace) cannot change results.
  *
- * Steering waits for the cursor: after the session is created and after every
- * startDemo(), cursor targets outside the reach region are ignored until one
- * lands inside it (or a movement key is pressed). A pointer entering the
+ * Steering waits for the cursor: after the session is created, after every
+ * startDemo() and after a discard (undoDemo() while recording), cursor targets
+ * outside the reach region are ignored until one lands inside it (or a movement
+ * key is held outside an automatic sequence). A pointer entering the
  * canvas from the page's controls first hits the table plane far beyond the
  * table; without this gate the clamp would send the gripper to a corner of the
  * region before the player reaches the block (founder demos, spike task 2).
@@ -66,12 +67,13 @@ export const MAX_PENDING_TOGGLES = 4;
 export interface PrototypeSessionExt extends PrototypeSession {
   readonly scene: PrototypeSceneExt;
   readonly scheme: VerticalScheme;
-  /** True while an automatic descend / actuate / lift runs; planar input and toggles are ignored meanwhile. */
+  /** True while an automatic descend / actuate / lift runs. Meanwhile held keys and toggles are ignored; a cursor target is stored and followed afterwards. */
   readonly autoSequenceActive: boolean;
   /**
-   * False after creation and after startDemo() until a cursor target inside the
-   * reach region is set, or a movement key is pressed; until then cursor targets
-   * outside the region are ignored and the gripper holds its place.
+   * False after creation, startDemo() and a discard until a cursor target inside
+   * the reach region is set, or a movement key is held outside an automatic
+   * sequence; until then cursor targets outside the region are ignored and the
+   * gripper holds its place.
    */
   readonly steeringArmed: boolean;
   /** The raw cursor target last set (or moved by keys), before the region clamp. Copy. */
@@ -180,6 +182,11 @@ class Session implements PrototypeSessionExt {
 
   /** Samples the input at a tick boundary and returns the action of this tick. */
   private sampleAction(): number[] {
+    let g = this.scene.gripperClosed() ? 1 : 0;
+    if (this.scene.autoSequenceActive()) {
+      this.pendingToggles = 0; // clicks and held keys during an automatic sequence are ignored
+      return [0, 0, g];
+    }
     // Keyboard moves the cursor target itself (same path as the mouse), kept inside the region.
     const k = this.keys;
     if (k !== 0) {
@@ -193,12 +200,6 @@ class Session implements PrototypeSessionExt {
       clampToReachRegion(x, y, this.clampOut, this.cursorX, this.cursorY);
       this.cursorX = this.clampOut[0]!;
       this.cursorY = this.clampOut[1]!;
-    }
-    const busy = this.scene.autoSequenceActive();
-    let g = this.scene.gripperClosed() ? 1 : 0;
-    if (busy) {
-      this.pendingToggles = 0; // clicks during an automatic sequence are ignored
-      return [0, 0, g];
     }
     if (this.pendingToggles > 0) {
       g = 1 - g;
@@ -268,7 +269,8 @@ class Session implements PrototypeSessionExt {
     }
   }
 
-  startDemo(): void {
+  /** Back to home with nothing recorded or queued. Kept demos, lastEndReason and held keys stay. */
+  private resetRecording(): void {
     this.scene.reset();
     this.cursorX = HOME_EE[0];
     this.cursorY = HOME_EE[1];
@@ -277,6 +279,10 @@ class Session implements PrototypeSessionExt {
     this.recActions = [];
     this.recStates = [];
     this.successRun = 0;
+  }
+
+  startDemo(): void {
+    this.resetRecording();
     // A full list (MAX_DEMOS_PER_FILE) resets the scene but does not record.
     this.rec = this.list.length < MAX_DEMOS_PER_FILE;
   }
@@ -287,6 +293,12 @@ class Session implements PrototypeSessionExt {
   }
 
   undoDemo(): boolean {
+    if (this.rec) {
+      // Discards the current recording, not a kept demo.
+      this.resetRecording();
+      this.rec = false;
+      return true;
+    }
     if (this.list.length === 0) return false;
     this.list.pop();
     return true;

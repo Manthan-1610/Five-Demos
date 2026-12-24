@@ -13,6 +13,11 @@ import { SceneView } from "./renderer.js";
 export const EXPORT_FILE_NAME = "five-demos.demos.json";
 /** Inputs waiting for their first rendered pose (oldest dropped beyond this). */
 const MAX_PENDING_INPUTS = 512;
+/** The two labels of the Undo button: not recording, recording. */
+const UNDO_LABEL = "Undo last demo";
+const DISCARD_LABEL = "Discard this recording";
+/** After a discard click, Undo clicks are ignored until none has come for this long. */
+const DISCARD_GUARD_MS = 500;
 
 function byTestId<T extends HTMLElement>(id: string): T {
   const el = document.querySelector<T>(`[data-testid="${id}"]`);
@@ -56,7 +61,21 @@ function nextSeq(t0: number): number {
   return seq;
 }
 
+/**
+ * The only place that sets the buttons' disabled state and the Undo label.
+ * Called on every status and pose, so they also follow a demo that ends by
+ * itself, and nothing enables them while loading or after an error.
+ */
+function updateButtons(): void {
+  const ready = state.status === "ready";
+  for (const [name, b] of Object.entries(buttons)) b.disabled = !ready || (name === "start" && state.recording);
+  const undo = buttons["undo"]!;
+  const label = state.recording ? DISCARD_LABEL : UNDO_LABEL;
+  if (undo.textContent !== label) undo.textContent = label;
+}
+
 function setStatus(): void {
+  updateButtons();
   if (state.status === "error") {
     statusLine.textContent = `Error: ${state.error ?? "unknown"}`;
     return;
@@ -69,10 +88,6 @@ function setStatus(): void {
   const end = state.lastEndReason === null ? "" : `; last demo ended: ${state.lastEndReason}`;
   const grip = state.gripperClosed ? "closed" : "open";
   statusLine.textContent = `Ready. ${rec}; demos: ${state.demoCount}; gripper ${grip}${end}.`;
-}
-
-function setButtonsEnabled(on: boolean): void {
-  for (const b of Object.values(buttons)) b.disabled = !on;
 }
 
 function fail(message: string): void {
@@ -126,6 +141,7 @@ function onPose(msg: PoseMessage): void {
   state.appliedSeq = msg.appliedSeq;
   state.droppedTicks = msg.droppedTicks;
   if (msg.tickUs !== null) state.workerTickUs.push(msg.tickUs);
+  updateButtons();
 }
 
 function download(text: string): void {
@@ -169,7 +185,6 @@ worker.onmessage = (ev: MessageEvent<WorkerToMain>) => {
       return;
     case "error":
       fail(`worker: ${msg.message}`);
-      setButtonsEnabled(false);
       return;
   }
 };
@@ -185,14 +200,87 @@ function demo(cmd: DemoCommand, text?: string): void {
   send(m);
 }
 
+/** After a mouse click the keys belong to the scene again. Keyboard activation (detail 0) keeps focus on the button. */
+function focusSceneAfterMouse(ev: MouseEvent): void {
+  if (ev.detail > 0) canvas.focus({ preventScroll: true });
+}
+
+// Pressing the mouse on the strip or its buttons never takes focus from the
+// scene. The second press of a double-click on Start needs this: Start is
+// disabled by then, and disabled buttons let the press through to the strip
+// (pointer-events in index.html). The status text stays selectable.
+const strip = document.getElementById("strip")!;
+strip.addEventListener("mousedown", (ev) => {
+  if (ev.target === strip || ev.target instanceof HTMLButtonElement) ev.preventDefault();
+});
+
+/**
+ * After a discard click, a further press on Undo must not delete a kept demo.
+ * It is ignored if the worker has not applied the discard yet, if it comes
+ * within DISCARD_GUARD_MS of the discard, or if it belongs to the same click
+ * series (double-click, triple-click). Each ignored press restarts that time,
+ * so repeated tapping never reaches a kept demo. Known cost: a deliberate undo
+ * within half a second after a discard is ignored too. Start ends the guard, so
+ * a new recording can be discarded at once. Quick clicks that began as an undo
+ * each remove one demo.
+ *
+ * A press between Start and the pose that applies it is also ignored:
+ * the label still says UNDO_LABEL, and the worker would discard on the first
+ * press and delete a kept demo on the second.
+ *
+ * Race: if a demo ends by itself just before a discard click reaches the
+ * worker, that click is an ordinary undo there. It removes the demo that just
+ * ended, which is the recording the player meant to discard; earlier demos
+ * stay, follow-up clicks are ignored, and the scene is not reset. If the label
+ * had already changed to UNDO_LABEL before the first click, it is an ordinary
+ * undo; that is accepted.
+ */
+let seriesDiscards = false; // the current click series began with a discard
+let lastDiscard = -Infinity; // timeStamp of the last discard click, or of an ignored press after it
+let undoWaitsForSeq = 0; // input seq of the last Start or discard; Undo waits until the worker has applied it
+
 buttons["start"]!.addEventListener("click", () => {
+  lastDiscard = -Infinity;
+  seriesDiscards = false;
   demo("start");
+  undoWaitsForSeq = seq;
   canvas.focus({ preventScroll: true });
 });
-buttons["finish"]!.addEventListener("click", () => demo("finish"));
-buttons["undo"]!.addEventListener("click", () => demo("undo"));
-buttons["export"]!.addEventListener("click", () => demo("export"));
-buttons["import"]!.addEventListener("click", () => importFile.click());
+buttons["finish"]!.addEventListener("click", (ev) => {
+  demo("finish");
+  focusSceneAfterMouse(ev);
+});
+
+buttons["undo"]!.addEventListener("click", (ev) => {
+  const followUp =
+    state.appliedSeq < undoWaitsForSeq ||
+    ev.timeStamp - lastDiscard < DISCARD_GUARD_MS ||
+    (ev.detail > 1 && seriesDiscards);
+  if (followUp) {
+    if (lastDiscard > -Infinity) lastDiscard = ev.timeStamp;
+  } else {
+    seriesDiscards = state.recording; // what the label said at this click
+    demo("undo");
+    if (seriesDiscards) {
+      lastDiscard = ev.timeStamp;
+      undoWaitsForSeq = seq;
+    }
+  }
+  focusSceneAfterMouse(ev);
+});
+// Holding Enter repeats the click with detail 0, for longer than the guard time; only the first one counts.
+buttons["undo"]!.addEventListener("keydown", (ev) => {
+  if (ev.repeat && ev.key === "Enter") ev.preventDefault();
+});
+
+buttons["export"]!.addEventListener("click", (ev) => {
+  demo("export");
+  focusSceneAfterMouse(ev);
+});
+buttons["import"]!.addEventListener("click", (ev) => {
+  importFile.click();
+  focusSceneAfterMouse(ev);
+});
 importFile.addEventListener("change", () => {
   const file = importFile.files?.[0];
   importFile.value = "";
@@ -239,17 +327,16 @@ function frame(t: number): void {
         k++;
       }
       if (k > 0) pending.splice(0, k);
-      if (state.status === "loading") {
-        state.status = "ready";
-        setButtonsEnabled(true);
-      }
+      if (state.status === "loading") state.status = "ready";
       setStatus();
     }
   }
   requestAnimationFrame(frame);
 }
 
-setButtonsEnabled(false);
+// Fit the Undo button to its longer label, so Export and Import never move when the label changes.
+buttons["undo"]!.textContent = DISCARD_LABEL;
+buttons["undo"]!.style.minWidth = `${buttons["undo"]!.getBoundingClientRect().width}px`;
 setStatus();
 send({ type: "init", baseUrl: document.baseURI });
 requestAnimationFrame(frame);

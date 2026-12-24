@@ -133,9 +133,17 @@ function handleDemo(s: PrototypeSession, cmd: DemoCommand, seq: number, text: st
     case "finish":
       postStatus(s, cmd, seq, { ok: s.finishDemo() });
       return;
-    case "undo":
-      postStatus(s, cmd, seq, { ok: s.undoDemo() });
+    case "undo": {
+      const discards = s.recording;
+      const ok = s.undoDemo();
+      if (discards) {
+        // The scene was reset, as for "start": show it without waiting for the next tick.
+        appliedSeq = receivedSeq;
+        postPose(s, 0, null);
+      }
+      postStatus(s, cmd, seq, { ok });
       return;
+    }
     case "export":
       postStatus(s, cmd, seq, { exportText: s.exportDemos() });
       return;

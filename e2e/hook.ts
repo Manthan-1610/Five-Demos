@@ -20,6 +20,8 @@ export interface FiveDemosHook {
   readonly demoCount: number;
   readonly recording: boolean;
   readonly lastEndReason: "finish" | "success" | "cap" | null;
+  readonly inputSeq: number;
+  readonly appliedSeq: number;
   readonly divergenceReport: unknown;
   readonly framesRendered: number;
   readonly frameStats: { readonly intervalsMs: readonly number[] };
@@ -48,6 +50,8 @@ export interface Snapshot {
   demoCount: number;
   recording: boolean;
   lastEndReason: string | null;
+  inputSeq: number;
+  appliedSeq: number;
   framesRendered: number;
 }
 
@@ -69,6 +73,8 @@ export function snapshot(page: Page): Promise<Snapshot> {
       demoCount: h.demoCount,
       recording: h.recording,
       lastEndReason: h.lastEndReason,
+      inputSeq: h.inputSeq,
+      appliedSeq: h.appliedSeq,
       framesRendered: h.framesRendered,
     };
   });
@@ -100,6 +106,12 @@ export async function waitForSnapshot(page: Page, what: string, pred: (s: Snapsh
     last = await snapshot(page);
   }
   return last;
+}
+
+/** Waits until the worker has applied every input the page has sent so far; returns that snapshot. */
+export async function waitInputsApplied(page: Page): Promise<Snapshot> {
+  const { inputSeq } = await snapshot(page);
+  return waitForSnapshot(page, `input ${inputSeq} to be applied`, (s) => s.appliedSeq >= inputSeq);
 }
 
 /** Client (CSS px) coordinates of a world point, through the page camera (pure projection). */

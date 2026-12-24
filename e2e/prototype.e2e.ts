@@ -14,6 +14,7 @@
  * Every point the test steers to lies inside it.
  */
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import {
   BLOCK_START_XY,
@@ -27,7 +28,19 @@ import {
   replayDemo,
 } from "../src/sim/index.js";
 import { readPrototypeSceneFiles } from "../src/sim/nodeAssets.js";
-import { distXY, mouseToTable, snapshot, waitArrive, waitForSnapshot, waitReady, waitSequenceDone, worldToClient } from "./hook.js";
+import {
+  distXY,
+  mouseToTable,
+  snapshot,
+  waitArrive,
+  waitForSnapshot,
+  waitInputsApplied,
+  waitReady,
+  waitSequenceDone,
+  worldToClient,
+} from "./hook.js";
+
+const SAMPLE_PATH = fileURLToPath(new URL("../bench/prototype/sample-same.demos.json", import.meta.url));
 
 // ---------------------------------------------------------------------------
 // Console errors and page errors fail every test.
@@ -162,11 +175,13 @@ test("keyboard: arrows move the end effector, space toggles the gripper, the pag
     await page.waitForTimeout(ms);
     await page.keyboard.up(key);
   };
-  const settle = (): Promise<unknown> => {
-    let prev: [number, number, number] | null = null;
+  // Start only once the key press and release are applied, and compare two different ticks:
+  // before that, or between two reads of the same pose, a still arm proves nothing.
+  const settle = async (): Promise<unknown> => {
+    let prev = await waitInputsApplied(page);
     return waitForSnapshot(page, "end effector to settle", (s) => {
-      const ok = prev !== null && distXY(s.ee, prev) < 0.0003 && distXY(s.ee, s.commanded) < 0.002;
-      prev = s.ee;
+      const ok = s.tick > prev.tick && distXY(s.ee, prev.ee) < 0.0003 && distXY(s.ee, s.commanded) < 0.002;
+      prev = s;
       return ok;
     });
   };
@@ -261,11 +276,30 @@ test("the hook is read-only", async ({ page }) => {
 
 // ---------------------------------------------------------------------------
 
+async function expectIdleButtons(page: Page): Promise<void> {
+  await expect(page.getByTestId("demo-start")).toBeEnabled();
+  await expect(page.getByTestId("demo-undo")).toHaveText("Undo last demo");
+}
+
+async function startRecording(page: Page): Promise<void> {
+  await page.getByTestId("demo-start").click();
+  await waitForSnapshot(page, "recording to start", (s) => s.recording);
+}
+
+/** Keeps 5 demos, by importing a sample file. */
+async function importFive(page: Page): Promise<void> {
+  await page.getByTestId("demo-import-file").setInputFiles(SAMPLE_PATH);
+  await waitForSnapshot(page, "demoCount 5", (s) => s.demoCount === 5);
+}
+
+const focusedTestId = (page: Page): Promise<string | null | undefined> =>
+  page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+
 /** One mouse demo: home -> block (via an optional waypoint), grasp, -> target, release; ends by success or Finish. */
 async function recordDemo(page: Page, via: [number, number] | null): Promise<string | null> {
   const countBefore = (await snapshot(page)).demoCount;
   await page.getByTestId("demo-start").click();
-  await waitForSnapshot(page, "recording to start", (s) => s.recording && s.tick < 50);
+  await waitForSnapshot(page, "recording to start", (s) => s.recording);
   const block: [number, number] = [BLOCK_START_XY[0], BLOCK_START_XY[1]];
   const target: [number, number] = [TARGET_XY[0], TARGET_XY[1]];
   if (via !== null) {
@@ -292,6 +326,8 @@ async function recordDemo(page: Page, via: [number, number] | null): Promise<str
     await page.getByTestId("demo-finish").click();
   }
   s = await waitForSnapshot(page, "demoCount to increase", (x) => x.demoCount === countBefore + 1 && !x.recording);
+  // The buttons follow a demo that ended by itself too.
+  await expectIdleButtons(page);
   return s.lastEndReason;
 }
 
@@ -357,4 +393,212 @@ test("undo removes the last demo", async ({ page }) => {
   await waitForSnapshot(page, "demoCount 1", (s) => s.demoCount === 1 && !s.recording);
   await page.getByTestId("demo-undo").click();
   await waitForSnapshot(page, "demoCount 0", (s) => s.demoCount === 0);
+});
+
+// ---------------------------------------------------------------------------
+// Undo while recording discards the recording. The checks that no kept demo is
+// lost come before the label checks.
+
+test("while recording, Start is disabled and Undo reads 'Discard this recording'", async ({ page }) => {
+  await expectIdleButtons(page);
+  await startRecording(page);
+  await expect(page.getByTestId("demo-start")).toBeDisabled();
+  await expect(page.getByTestId("demo-undo")).toHaveText("Discard this recording");
+  await waitForSnapshot(page, "a tick to be recorded", (s) => s.tick > 0);
+  await page.getByTestId("demo-finish").click();
+  await waitForSnapshot(page, "demoCount 1", (s) => s.demoCount === 1 && !s.recording);
+  await expectIdleButtons(page);
+});
+
+test("discard drops the recording, keeps the earlier demos and sends the arm home", async ({ page }) => {
+  await importFive(page);
+  await startRecording(page);
+  await mouseToTable(page, 0.22, -0.08, 10);
+  await waitForSnapshot(page, "the arm to leave home", (s) => distXY(s.ee, HOME_EE) > 0.02);
+  await page.getByTestId("demo-undo").click();
+  const s = await waitInputsApplied(page);
+  expect(s.demoCount).toBe(5);
+  expect(s.recording).toBe(false);
+  expect(distXY(s.ee, HOME_EE)).toBeLessThan(0.005);
+  await expectIdleButtons(page);
+});
+
+test("a double-click on Discard keeps every earlier demo", async ({ page }) => {
+  await importFive(page);
+  const undo = page.getByTestId("demo-undo");
+  await startRecording(page);
+  await undo.dblclick();
+  let s = await waitInputsApplied(page);
+  expect(s.demoCount, "fast double-click").toBe(5);
+  expect(s.recording).toBe(false);
+
+  // Slow double-click: the label has changed back before the second click.
+  await startRecording(page);
+  await undo.click();
+  await waitInputsApplied(page);
+  await undo.focus(); // the ignored second click has to move focus back to the scene
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  s = await waitInputsApplied(page);
+  expect(s.demoCount, "slow double-click").toBe(5);
+  expect(s.recording).toBe(false);
+  expect(await focusedTestId(page), "slow double-click").toBe("scene");
+  await expectIdleButtons(page);
+});
+
+test("separate quick presses on Discard keep every earlier demo", async ({ page }) => {
+  await importFive(page);
+  await startRecording(page);
+  // click() has detail 0, like a keyboard press. No worker message is handled inside one evaluate,
+  // so the third press comes after the half second but before the page knows the discard was applied.
+  await page.evaluate(() => {
+    const undo = document.querySelector<HTMLButtonElement>('[data-testid="demo-undo"]')!;
+    undo.click();
+    undo.click();
+    const t0 = performance.now();
+    while (performance.now() - t0 < 600);
+    undo.click();
+  });
+  const s = await waitInputsApplied(page);
+  expect(s.demoCount).toBe(5);
+  expect(s.recording).toBe(false);
+  await expectIdleButtons(page);
+});
+
+/** A click on Undo with a set timeStamp, so a slow machine cannot change the time between two clicks. */
+function undoClickAt(page: Page, t: number, detail = 1): Promise<void> {
+  return page.evaluate(({ t, detail }) => {
+    const ev = new MouseEvent("click", { bubbles: true, detail });
+    Object.defineProperty(ev, "timeStamp", { value: t });
+    document.querySelector('[data-testid="demo-undo"]')!.dispatchEvent(ev);
+  }, { t, detail });
+}
+
+test("two Undo presses right after Start keep every earlier demo", async ({ page }) => {
+  await importFive(page);
+  // One evaluate, so both presses come before the page knows that the recording has started.
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('[data-testid="demo-start"]')!.click();
+    const undo = document.querySelector<HTMLButtonElement>('[data-testid="demo-undo"]')!;
+    undo.click();
+    undo.click();
+  });
+  const s = await waitInputsApplied(page);
+  expect(s.demoCount).toBe(5);
+  expect(s.recording).toBe(true);
+});
+
+test("a late second click of a double-click on Discard is ignored, and Start ends the wait", async ({ page }) => {
+  await importFive(page);
+  const t0 = await page.evaluate(() => performance.now());
+  await startRecording(page);
+  await undoClickAt(page, t0);
+  await waitInputsApplied(page);
+  await undoClickAt(page, t0 + 700, 2); // later than the half second, but the same click series
+  let s = await waitInputsApplied(page);
+  expect(s.demoCount, "late second click").toBe(5);
+  await startRecording(page);
+  await undoClickAt(page, t0 + 800); // 100 ms after the ignored click, but Start came in between
+  s = await waitInputsApplied(page);
+  expect(s.recording, "discard right after a new Start").toBe(false);
+  expect(s.demoCount).toBe(5);
+});
+
+test("after a discard, presses on Undo are ignored until none has come for half a second", async ({ page }) => {
+  await importFive(page);
+  await startRecording(page);
+  const clickAt = (t: number): Promise<void> => undoClickAt(page, t);
+  const t0 = await page.evaluate(() => performance.now());
+  await clickAt(t0);
+  const s = await waitInputsApplied(page);
+  expect(s.recording).toBe(false);
+  await expectIdleButtons(page);
+  await clickAt(t0 + 400);
+  expect((await waitInputsApplied(page)).demoCount, "400 ms after the discard").toBe(5);
+  await clickAt(t0 + 800);
+  expect((await waitInputsApplied(page)).demoCount, "400 ms after the ignored press").toBe(5);
+  await clickAt(t0 + 1400);
+  expect((await waitInputsApplied(page)).demoCount, "600 ms after the last ignored press").toBe(4);
+});
+
+test("holding Enter on Discard keeps every earlier demo", async ({ page }) => {
+  await importFive(page);
+  await startRecording(page);
+  await page.getByTestId("demo-undo").focus();
+  // Each down() after the first is a key repeat. Waiting in between lets the label change before the next one.
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down("Enter");
+    await waitInputsApplied(page);
+    if (i === 0) await page.waitForTimeout(600); // a slow first repeat, after the half second
+  }
+  await page.keyboard.up("Enter");
+  const s = await waitInputsApplied(page);
+  expect(s.demoCount).toBe(5);
+  expect(s.recording).toBe(false);
+  await expectIdleButtons(page);
+});
+
+test("guard: a triple-click on Undo while not recording removes three demos", async ({ page }) => {
+  await importFive(page);
+  await page.getByTestId("demo-undo").click({ clickCount: 3 });
+  expect((await waitInputsApplied(page)).demoCount).toBe(2);
+});
+
+test("Export does not move when the Undo label changes", async ({ page }) => {
+  const exportBox = page.getByTestId("demo-export");
+  await expectIdleButtons(page);
+  const idle = await exportBox.boundingBox();
+  await startRecording(page);
+  await expect(page.getByTestId("demo-undo")).toHaveText("Discard this recording");
+  const recording = await exportBox.boundingBox();
+  expect(idle).not.toBeNull();
+  expect([recording?.x, recording?.y]).toEqual([idle?.x, idle?.y]);
+});
+
+// ---------------------------------------------------------------------------
+// Keyboard focus after using the buttons.
+
+test("after a mouse click on Undo, Space over the scene toggles the gripper and removes no demo", async ({ page }) => {
+  await importFive(page);
+  await page.getByTestId("demo-undo").click();
+  await waitForSnapshot(page, "demoCount 4", (s) => s.demoCount === 4);
+  await mouseToTable(page, 0.24, -0.06, 10);
+  await page.keyboard.press("Space");
+  expect((await waitInputsApplied(page)).demoCount).toBe(4);
+  await waitForSnapshot(page, "space to close the gripper", (s) => s.gripperClosed);
+});
+
+test("mouse clicks on the buttons return focus to the scene, keyboard activation keeps it on the button", async ({ page }) => {
+  // A standing listener: Playwright turns file-chooser events on only while someone listens, and does so too late for a quick click.
+  page.on("filechooser", () => {});
+  await importFive(page);
+  await startRecording(page);
+  for (const id of ["demo-finish", "demo-undo", "demo-export", "demo-import"]) {
+    const button = page.getByTestId(id);
+    const opened = (): Promise<unknown> =>
+      id === "demo-export" ? page.waitForEvent("download") : id === "demo-import" ? page.waitForEvent("filechooser") : Promise.resolve();
+    // Focus starts on the button, so the click has to move it.
+    await button.focus();
+    await Promise.all([opened(), button.click()]);
+    expect(await focusedTestId(page), `focus after a mouse click on ${id}`).toBe("scene");
+    await button.focus();
+    await Promise.all([opened(), page.keyboard.press("Enter")]);
+    expect(await focusedTestId(page), `focus after Enter on ${id}`).toBe(id);
+  }
+});
+
+test("guard: a double-click on Start leaves recording on and the scene focused", async ({ page }) => {
+  const start = page.getByTestId("demo-start");
+  // Slow double-click: the page already shows the recording, so Start is disabled at the second press.
+  await startRecording(page);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  expect((await waitInputsApplied(page)).recording, "slow double-click").toBe(true);
+  expect(await focusedTestId(page), "slow double-click").toBe("scene");
+
+  await page.getByTestId("demo-finish").click();
+  await waitForSnapshot(page, "the recording to end", (s) => !s.recording);
+  await start.dblclick();
+  expect((await waitInputsApplied(page)).recording, "fast double-click").toBe(true);
+  expect(await focusedTestId(page), "fast double-click").toBe("scene");
 });

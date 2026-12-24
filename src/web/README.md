@@ -35,7 +35,9 @@ npm run bench:frames  # after build: headless Chromium frame/latency bench -> be
 ```
 
 The preview port is fixed at **4173** (`vite.config.ts`, `preview.strictPort`);
-Playwright's `webServer` runs `npm run preview` and uses `http://localhost:4173/`.
+Playwright's `webServer` runs `npm run build` and `npm run preview` and uses
+`http://localhost:4173/`. It always starts its own preview, so stop a running one
+first; otherwise the test run ends with an error.
 
 ## Architecture and message protocol
 
@@ -47,14 +49,14 @@ Main -> worker (all small; every input carries an increasing `seq`):
 | `cursor` | `seq, x, y` (world metres on the table plane) | `session.setCursorTarget(x, y)`; ignored while outside the reach region until steering is armed (src/sim/README.md, "Steering gate") |
 | `keys` | `seq, mask` (KEY_* bits) | `session.setKeys(mask)` |
 | `toggle` | `seq` | `session.toggleGripper()` |
-| `demo` | `seq, cmd` (`start`/`finish`/`undo`/`export`/`import`), `text` for import | `startDemo` / `finishDemo` / `undoDemo` / `exportDemos` / `importDemos(text)` |
+| `demo` | `seq, cmd` (`start`/`finish`/`undo`/`export`/`import`), `text` for import | `startDemo` / `finishDemo` / `undoDemo` / `exportDemos` / `importDemos(text)`. `undo` while recording discards the recording and resets the scene (src/sim/README.md). |
 
 Worker -> main:
 
 | Message | Content |
 | --- | --- |
 | `ready` | `ngeom`, `geoms` (`visualGeoms()`), `meshes` (`meshGeometry()` of every mesh used by a drawn geom; vertex/face buffers transferred), `targetPosition`, load `timings` (ms), `sceneBytes`, `alreadyInflated`. |
-| `pose` | `poses` (Float32Array, 12 per geom: xpos then row-major xmat; transferred), `eePosition`, `blockPosition`, `commandedTarget`, `gripperClosed`, `tick`, `demoCount`, `recording`, `lastEndReason`, `appliedSeq`, `ticks`, `tickUs`, `droppedTicks`. |
+| `pose` | `poses` (Float32Array, 12 per geom: xpos then row-major xmat; transferred), `eePosition`, `blockPosition`, `commandedTarget`, `gripperClosed`, `tick`, `demoCount`, `recording`, `lastEndReason`, `appliedSeq`, `ticks`, `tickUs`, `droppedTicks`. Sent once after `ready`, after every wake that ran ticks, and at once after `start`, `import` and an `undo` that discarded a recording. |
 | `status` | After every demo command, and `cmd: "auto"` when a demo ends by itself (success or cap): `demoCount`, `recording`, `lastEndReason`, `report` (`divergenceReport()`), plus `ok` (finish/undo), `exportText` (export) or `importResult` (import). |
 | `error` | `message`; the worker stops and the hook status becomes `error`. |
 
@@ -104,7 +106,9 @@ the world KEY_* bits accordingly (`input.ts`, `ARROW_KEY_BITS`):
 
 Space toggles the gripper (auto-repeat ignored). The canvas has `tabindex=0`
 and must have focus (click it, or Tab to it); `preventDefault` on arrows and
-Space stops page scrolling. Blur clears the key mask.
+Space stops page scrolling. Blur clears the key mask. Arrow keys are ignored
+while an automatic gripper sequence runs; a key still held when it ends works
+from the next tick.
 
 Mouse: `pointermove` ray-casts onto the table-top plane z = 0.05 and sends
 the hit xy (the session clamps it to the reachable area at the tick). A
@@ -127,9 +131,9 @@ SO-101 meshes are yellow or dark grey this way), else `rgba`.
 | data-testid | Element |
 | --- | --- |
 | `scene` | the WebGL canvas (focusable) |
-| `demo-start` | button: `startDemo()` (reset to home, start recording) |
+| `demo-start` | button: `startDemo()` (reset to home, start recording); disabled while recording |
 | `demo-finish` | button: `finishDemo()` |
-| `demo-undo` | button: `undoDemo()` |
+| `demo-undo` | button: `undoDemo()`. While recording it reads `Discard this recording`: it drops the recording, resets to home and keeps the earlier demos. Otherwise it reads `Undo last demo` and removes the last demo. After a discard, presses are ignored until none has come for half a second and the worker has applied the discard; clicking Start ends the half second. A press right after Start is ignored until the page knows that the worker has applied the Start. After a discard, the follow-up clicks of the same double-click are ignored too, however late they come. Key repeats of a held Enter are always ignored. A double-click that begins as an undo removes two demos. Its width fits both labels, so the buttons after it do not move. |
 | `demo-export` | button: downloads `exportDemos()` as `five-demos.demos.json` (Blob + `a[download]`) |
 | `demo-import` | button: opens the hidden file input |
 | `demo-import-file` | hidden `<input type="file">` (use `setInputFiles`) |
@@ -137,7 +141,13 @@ SO-101 meshes are yellow or dark grey this way), else `rgba`.
 | `divergence-report` | `<pre>` with `JSON.stringify(divergenceReport(), null, 2)`, updated after every demo change |
 | `status` | one-line status text |
 
-All buttons are disabled until the hook status is `ready`.
+All buttons are disabled unless the hook status is `ready`; `demo-start` is
+also disabled while recording.
+
+Focus: after a mouse click on Finish, Undo, Export or Import, focus returns to
+the scene, so arrows and Space steer the arm again. After keyboard activation it
+stays on the button. Start always moves focus to the scene. Pressing the mouse on a
+button or on the empty part of the strip never takes focus from the scene.
 
 ## `window.__fiveDemos` (read-only)
 

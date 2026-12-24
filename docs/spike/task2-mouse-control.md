@@ -346,12 +346,12 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 3. Click **Start demo**. Every demo starts from the same home pose, and the status line shows `recording demo`.
 4. Steer the gripper.
    - Move the mouse over the table. The gripper waits until the cursor is over the reachable area, then follows it, clamped to that area.
-   - Hover over the block and click once. The arm descends, closes and lifts by itself, and ignores the mouse until it has lifted.
+   - Hover over the block and click once. The arm descends, closes and lifts by itself, and ignores the mouse and the arrow keys until it has lifted.
    - Move to the round target marker and click once more, over its centre. The arm descends, opens and lifts.
    - Keyboard alternative: the arrow keys move, space toggles the gripper.
 5. A demo ends by itself once the block rests on the target with the jaws open. The status line then says `last demo ended: success`.
-   - If something goes wrong, click **Finish demo**.
-   - Click **Undo last demo** for any demo that did not end in `success`.
+   - If something goes wrong while recording, click **Discard this recording**. The Undo button shows this label during a recording. Earlier demos stay and the arm returns home. Then click **Start demo** again.
+   - Click **Undo last demo** for any demo that has already ended without `success`.
 6. Repeat steps 3–5 until the status line shows `demos: 5`, all ending in `success`. Move casually.
 7. Click **Export demos**. The browser downloads `five-demos.demos.json`.
 8. In PowerShell, run `npm run --silent divergence -- "$HOME\Downloads\five-demos.demos.json"`. You can also read the "Route divergence" panel next to the scene, which shows the same report.

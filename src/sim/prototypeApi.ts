@@ -71,7 +71,8 @@ export const DEMO_FILE_VERSION = 1;
 /**
  * Keyboard direction bits for PrototypeSession.setKeys, in WORLD axes (the
  * browser maps arrow keys to these according to its camera). While a bit is
- * held, the cursor target moves at a fixed documented speed per tick.
+ * held, the cursor target moves at a fixed documented speed per tick, except
+ * during an automatic sequence, when held keys are ignored.
  */
 export const KEY_POS_X = 1;
 export const KEY_NEG_X = 2;
@@ -189,7 +190,7 @@ export type ImportResult = { readonly ok: true; readonly count: number } | { rea
  */
 export interface PrototypeSession {
   readonly scene: PrototypeScene;
-  /** Ticks since the last reset / startDemo. */
+  /** Ticks since the last reset, startDemo or discard (undoDemo while recording). */
   readonly tickCount: number;
   readonly recording: boolean;
   readonly demoCount: number;
@@ -212,7 +213,10 @@ export interface PrototypeSession {
   startDemo(): void;
   /** Stops recording ('finish'); returns true if a demo with >= 1 tick was kept. */
   finishDemo(): boolean;
-  /** Removes the most recent demo; false if there is none. */
+  /**
+   * While recording: discards the current recording, resets to home, keeps the kept demos and returns true.
+   * Otherwise: removes the most recent demo; false if there is none.
+   */
   undoDemo(): boolean;
   /** Demo file JSON (format DEMO_FILE_FORMAT, version DEMO_FILE_VERSION). */
   exportDemos(): string;
