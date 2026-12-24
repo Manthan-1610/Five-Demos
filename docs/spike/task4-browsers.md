@@ -6,7 +6,7 @@ Does the simulation and training code give the same results in every browser eng
 
 | Question | Answer |
 | --- | --- |
-| Q1 Same results in every engine? | **Yes.** All 32 reference values match bit for bit, inside a Web Worker, in all three engines on this Windows x64 laptop. |
+| Q1 Same results in every engine? | **Yes.** All 32 reference values match bit for bit, inside a Web Worker, in all three engines on this Windows x64 laptop, and in [CI](#ci) on x64 Linux and an Intel Mac (WebKit only). |
 | Q2 Fast enough in a worker? | **Yes on this laptop, which is fast.** Training: slowest p95 4.60 s against 5 s (Firefox). 20 rollouts: slowest p95 1.54 s against 10 s (Firefox, 1 worker). |
 | Q3 Load, memory, gzip? | Median load to Ready 0.57 to 0.94 s on localhost. WASM memory 61,669,376 B per worker. All three engines decode gzip correctly. |
 | Q4 60 fps? | **Promising, no verdict yet.** Every recorded run was headless. In informal visible runs, 3 of 4 stayed within the frame-time limits and 1 did not. A person must open the [self-check page](#run-the-self-check-yourself) in a normal window, twice. |
@@ -156,10 +156,11 @@ Close-ups of two possible folded faces, seen from 25 mm. A folded face is a smal
 
 ## CI
 
-**Answer.** The `browser-determinism` job is **added, not yet run on GitHub**. There is no result to report.
+**Answer.** The `browser-determinism` job **passed** on its first run on GitHub (`f5ba002`) and again on `f548c5b`: all 32 values match in Chromium, Firefox and WebKit on x64 Linux, and in WebKit on an Intel Mac.
 
 - **What it covers:** the 32 values and the gzip check, with no timings. It runs Chromium, Firefox and WebKit on `ubuntu-latest`, and WebKit on `macos-15-intel` ([ci.yml](../../.github/workflows/ci.yml)).
-- **What fails it:** `bench:browsers` exits 1 for a wrong value or a broken page. An engine that cannot launch, or that crashes, is stored as 'not run' and exits 1 only with `--require-all`, which the job uses.
+- **Open: one unexplained failure in another job.** `web-e2e`, the Chromium end-to-end tests, failed on `f5ba002` and passed on `f548c5b`, which changed only the test reporter. The step that failed is `npm run e2e`; which test failed, or whether it was a test, is not known yet. The same 20 tests passed 4 times in a row on this laptop, limited to 4 logical CPUs. A failing test is now named in the annotations on the run page.
+- **What fails `browser-determinism`:** `bench:browsers` exits 1 for a wrong value or a broken page. An engine that cannot launch, or that crashes, is stored as 'not run' and exits 1 only with `--require-all`, which the job uses.
 
 ## Run the self-check yourself
 
@@ -206,7 +207,7 @@ Close-ups of two possible folded faces, seen from 25 mm. A folded face is a smal
 - A mid-range laptop.
 - A normal, visible browser window, and so any 60 fps verdict.
 - The live GitHub Pages deploy and the headers it sends.
-- The browser bench on Linux, on macOS or on an ARM processor, and the new CI job on GitHub.
+- Browser speed on Linux or macOS: CI checks the 32 values there, not the times. No browser has been tested on an ARM processor.
 - The self-check over a network, and load times on a real connection.
 - The founder's verdict on the arm.
 - Mobile browsers.

@@ -113,7 +113,7 @@ The same demos and the same seed must always give exactly the same trained polic
 - avoids `Math.exp`, `Math.sin` and similar functions, whose results can differ between browsers, and uses its own `detExp` built from basic arithmetic instead;
 - sums in a fixed order.
 
-A lint rule enforces the first three. Tests compare the demo data, the trained weights and `detExp` results against stored golden values. All 32 golden values of the browser self-check (30 existing and 2 new) match bit for bit in a Web Worker in Chromium, Firefox and Playwright's WebKit, which is not Safari ([browsers.json](bench/results/browsers.json)). A CI job for this is added but has not yet run on GitHub.
+A lint rule enforces the first three. Tests compare the demo data, the trained weights and `detExp` results against stored golden values. All 32 golden values of the browser self-check (30 existing and 2 new) match bit for bit in a Web Worker in Chromium, Firefox and Playwright's WebKit, which is not Safari ([browsers.json](bench/results/browsers.json)). The same check passes in CI (`f548c5b`) in all three engines on Linux and in Playwright's WebKit on an Intel Mac.
 
 The same lint rules apply to `src/sim`. MuJoCo's own maths runs inside its WebAssembly binary, and the spike found no relaxed-SIMD instructions in it.
 
@@ -179,8 +179,7 @@ The rollout times are for the slower of two workloads: the 10 scripted sample de
 - a mid-range laptop;
 - 60 fps in a visible window;
 - the live GitHub Pages deploy and the headers it sends;
-- the browser bench on Linux and macOS;
-- the new CI job (`browser-determinism`), which has not yet run on GitHub;
+- browser speed on Linux and macOS (CI checks the golden values there, not the times);
 - a person's verdict on how the simplified arm looks.
 
 See [docs/spike/task4-browsers.md](docs/spike/task4-browsers.md) for the full answers, and [Run the self-check yourself](docs/spike/task4-browsers.md#run-the-self-check-yourself) for the steps on this or another laptop.

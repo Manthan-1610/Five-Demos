@@ -336,7 +336,7 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 ## Open items
 
 - **Cursor-clamp rounding.** In `src/sim/control.ts:95-96` the clamp decides "outside" with a square root, while `inReachRegion` compares squares. A point about 1e-17 m outside the region can therefore pass unchanged. Its test is the suite's one expected fail (`test/sim/prototype/ik.test.ts:345`). Fixing it can change scripted-demo hashes, so the benches have to be regenerated in the same change.
-- **CI.** `npm run build` on all three OSes and the `web-e2e` job are added but have not yet run on GitHub Actions.
+- **CI.** `npm run build` on all three OSes and the `web-e2e` job first passed on GitHub Actions at `be99775`.
 - **Tests under load.** On a heavily loaded machine a few tests can hit their 5 s timeout. (Update 2026-12-24: the limit is now 30 s, set in `vite.config.ts`.)
 
 ## Founder steps
