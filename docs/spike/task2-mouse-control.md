@@ -81,7 +81,7 @@ It holds 360 grid points, all reachable at both heights (gate `everyInRegionPoin
 - the largest tilt is 4.1° at grasp height and 11.3° at hover height;
 - the largest iteration count is 16 at grasp height and 12 at hover height (18 over all reachable points; derived from `q1.reachability.maps`).
 
-**Design-doc impact.** MVP steps 4–5 ask for "randomized start position across the table" and a "heatmap over the table". Both must use this region, not the whole table.
+**Design-doc impact.** MVP steps 4–5 ask for "randomized start position across the table" and a "heatmap over the table". Both must use this region, not the whole table. (Update 2026-12-24: the design doc now limits start positions to the area the arm can reach, and the heatmap covers that area.)
 
 <details><summary>Reachability map at hover height (the binding constraint)</summary>
 
@@ -146,7 +146,7 @@ The open question is how precisely a person must aim. The scripted player waits 
 
 So a player needs to land within roughly 5 mm along x and about 10 mm along y. Only the + directions were tested. Each miss costs about 2 s of automatic motion (derived: a close sequence plus an open sequence, about 1 s each). Whether that feels clumsy under the oblique camera needs a human.
 
-The design doc specifies only planar motion and a gripper toggle, so the vertical behaviour was chosen by experiment. In every scheme the policy action stays planar (dx, dy) plus a binary gripper command, with no dz.
+The design doc specifies only planar motion and a gripper toggle, so the vertical behaviour was chosen by experiment. In every scheme the policy action stays planar (dx, dy) plus a binary gripper command, with no dz. (Update 2026-12-24: the design doc now describes the fixed hover height and the automatic descend, grasp or release, and lift.)
 
 | Scheme | Behaviour |
 | --- | --- |
@@ -293,7 +293,7 @@ Across the five probe sets the largest pair distance is 1.07 cm.
 This matches the design doc's policy: a planar delta plus a binary gripper. The full layout, demo file v1 and its validation rules are in [src/sim/README.md](../../src/sim/README.md), 'Prototype API'. `demosToDataset` gives a `src/core` Dataset with `binaryOutputs` = [2] that passes `validateDataset`. Replay reproduces `finalStateHash` bit for bit in 90 of 90 Q2 demos (gate `replayDeterminism`).
 
 **Gaps for the training step:**
-- **No block orientation.** The state does not include it, although the design doc says "block pose".
+- **No block orientation.** The state does not include it. (Update 2026-12-24: the design doc now says "block position" and leaves orientation out on purpose, because the wrist roll is fixed and the block starts unrotated.)
 - **Commanded jaw state.** `gripper_closed` records what the jaws were commanded to do, not what was measured.
 - **Forced ticks during sequences.** In hover-auto, about 96 of a median 258 ticks (about 37%) fall inside automatic sequences. This figure is derived from the sequence constants. Those ticks are recorded as a forced `[0, 0, g]` that the scene ignores, and nothing in the state marks them. Training on them as decisions may teach the policy to stand still near the block and the target. Mask them, or add a sequence flag, before training.
 
@@ -301,7 +301,7 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 
 `npm run build` then `npm run size:web -- --check` (`web-size.json`). The two size figures differ by file type:
 - **Text files and `.wasm`** are counted at gzip level 9, as a static host compresses them.
-- **The `.gz` meshes** are counted at file size, because they are served as they are.
+- **The `.gz` meshes** are counted at file size, because they are expected to be served as they are (not measured on a live deploy).
 
 | Measure | Value |
 | --- | --- |
@@ -420,7 +420,7 @@ How to read the table:
    - Demos 3 and 4 are not simple bows:
      - demo 3 goes up, pauses, moves across at y ≈ 0.09 m and comes down;
      - demo 4 loops back to near its start before going almost straight to the target.
-   - So the precondition of the design doc's averaged-demos trap appeared: the routes differ. The doc's premise that, with no obstacles, "the natural path is a straight line" did not hold in this one expert set. The founder knows about the trap and may have varied routes on purpose; the "Move casually" instruction does not rule that out.
+   - So the precondition of the design doc's averaged-demos trap appeared: the routes differ. The doc's premise at the time that, with no obstacles, "the natural path is a straight line" did not hold in this one expert set. The founder knows about the trap and may have varied routes on purpose; the "Move casually" instruction does not rule that out.
    - Whether behaviour cloning actually fails on these demos is untested. With a 4-to-1 split and nothing on the table between the routes, an MLP would probably follow the majority side.
 3. **For behaviour cloning, the more concrete risks in this data are:**
    - **Zero actions.** 59% of ticks have a zero xy action.
@@ -442,7 +442,7 @@ How to read the table:
 - **Entry detour: fixed** (pending a human re-recording). After **Start demo**, cursor targets outside the reach region are now ignored until one lands inside it, or a movement key is pressed (`steeringArmed`, `src/sim/session.ts`; tests in `test/sim/prototype/steeringGate.test.ts`). The gripper holds home until then. The founder's file was recorded before the fix and keeps the detour.
 - **Prepare demos for training.** Mask the forced and idle ticks before training (see [Recorded data](#recorded-data)).
 - **Run both reports on the week-2 sessions.** Use `npm run divergence` and `npm run route-shapes` on the non-expert demos. Before then, decide how to define "different route" for human demos (a recalibrated threshold, or action disagreement at nearby states).
-- **Update the design doc.** In 'Learning design / Known trap', replace "the natural path is a straight line" with the measurement: in the founder's 5 demos, 1 carry in 5 went around the other side and only 1 was close to straight. Then list the zero-action share and the entry detour as data-quality risks.
+- **Update the design doc: done** (2026-12-24). What was asked for: in 'Learning design / Known trap', replace "the natural path is a straight line" with the measurement: in the founder's 5 demos, 1 carry in 5 went around the other side and only 1 was close to straight. Then list the zero-action share and the entry detour as data-quality risks. The design doc now covers both points, the second under 'Clean demo data'.
 
 ## How to reproduce
 

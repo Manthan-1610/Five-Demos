@@ -1,21 +1,53 @@
 /**
- * QA (spike task 1): the .delete() memory bound for the MuJoCo spike scene.
+ * QA: the .delete() memory bound for both MuJoCo scenes.
+ *
+ * - Spike scene (spike task 1): one MjModel and one MjData, stepped with an
+ *   idle arm.
+ * - Prototype scene (added in the week-1 close-out): the scene the app uses.
+ *   On top of its MjModel and MjData it owns the IK solver's allocations, a
+ *   second (scratch) MjData and two small Jacobian buffers. Each cycle replays
+ *   a scripted sample demo that grasps and lifts the block, so IK and
+ *   arm-block contacts run, and must reproduce the demo's finalStateHash.
  *
  * The wasm linear memory never shrinks, so growth is measured between
  * iteration 10 (after the heap has reached its working size) and iteration
- * 100. A leak of MjModel/MjData (hundreds of KB each for this scene, plus the
- * compiled meshes) would show up as steady growth across 90 cycles.
+ * 100. A leak of MjModel/MjData (for the prototype scene about 15 MB of heap
+ * growth per leaked MjData and 7 MB per leaked MjModel) would show up as steady
+ * growth across 90 cycles.
  *
  * Limits of this high-water-mark method: because the heap never shrinks, it
- * detects sustained leaks (in QA's scratch experiment one leaked MjData per
- * cycle grew the heap by about 1.28 GB from cycle 10 to 100, and never
- * deleting the scene exhausted the 2 GiB wasm limit and threw at cycle 25),
- * but it cannot detect a leak smaller than the free space already below the
- * high-water mark.
+ * detects sustained leaks (in QA's scratch experiment on the spike scene one
+ * leaked MjData per cycle grew the heap by about 1.28 GB from cycle 10 to 100,
+ * and never deleting the scene exhausted the 2 GiB wasm limit and threw at
+ * cycle 25), but it cannot detect a leak smaller than the free space already
+ * below the high-water mark.
+ *
+ * Measured for the prototype scene on 2026-12-24 (Node 22.17, scratch copies):
+ * - As shipped: growth 0 B from cycle 10 to 100.
+ * - IkSolver.delete() without the scratch MjData's delete(): growth about
+ *   1.3 to 1.4 GB, so the growth assertion fails.
+ * - IkSolver.delete() without the two Jacobian buffers' delete(): NOT
+ *   detected, growth 0 B. They hold 576 B per scene, about 52 kB in 90 cycles.
+ * - An artificial leak of 50 or 100 kB per cycle is NOT detected either;
+ *   200 kB per cycle is.
+ * All cases in this file share one wasm heap, so free space left by an earlier
+ * case could hide a leak in a later one. Each check above passed or failed the
+ * same way with the prototype case run alone and after the spike-scene cases.
  */
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadMujoco, loadSpikeScene, wasmHeapBytes, type MujocoModule } from "../../src/sim/index.js";
-import { readSpikeSceneFiles } from "../../src/sim/nodeAssets.js";
+import {
+  LIFT_Z,
+  STATE_LAYOUT,
+  loadMujoco,
+  loadPrototypeScene,
+  loadSpikeScene,
+  parseDemoFile,
+  replayDemo,
+  wasmHeapBytes,
+  type MujocoModule,
+} from "../../src/sim/index.js";
+import { readPrototypeSceneFiles, readSpikeSceneFiles } from "../../src/sim/nodeAssets.js";
 
 /**
  * Growth bound in bytes. Matches MEMORY_GROWTH_LIMIT_BYTES in
@@ -34,6 +66,9 @@ const CYCLES = 100;
  * table-block contacts active (exercising the contact buffers in MjData).
  */
 const STEPS_PER_CYCLE = 500;
+
+/** Scripted sample demos for the prototype case; the first one is replayed in every cycle. */
+const DEMO_FILE = "bench/prototype/sample-same.demos.json";
 
 const LOAD_TIMEOUT_MS = 60_000;
 /**
@@ -102,6 +137,39 @@ describe("spike scene memory", () => {
       } finally {
         scene.delete();
       }
+    },
+    CYCLE_TEST_TIMEOUT_MS,
+  );
+});
+
+describe("prototype scene memory", () => {
+  it(
+    `${CYCLES} load/replay/delete cycles grow the heap by <= ${GROWTH_LIMIT_BYTES} B between cycle 10 and ${CYCLES}`,
+    () => {
+      const parsed = parseDemoFile(readFileSync(new URL(`../../${DEMO_FILE}`, import.meta.url), "utf8"));
+      if (!parsed.ok) throw new Error(parsed.error);
+      const demo = parsed.demos[0]!;
+      // The demo must be a real grasp, so that arm-block contacts are exercised.
+      const blockZ = STATE_LAYOUT.indexOf("block_z");
+      expect(blockZ).toBeGreaterThanOrEqual(0);
+      expect(demo.endReason).toBe("success");
+      expect(Math.max(...demo.states.map((row) => row[blockZ]!))).toBeGreaterThan(LIFT_Z);
+
+      const prototypeFiles = readPrototypeSceneFiles();
+      let after10 = -1;
+      let after100 = -1;
+      for (let i = 1; i <= CYCLES; i++) {
+        const scene = loadPrototypeScene(mj, prototypeFiles, { scheme: parsed.scheme });
+        try {
+          expect(replayDemo(scene, demo)).toBe(demo.finalStateHash);
+        } finally {
+          scene.delete();
+        }
+        if (i === 10) after10 = wasmHeapBytes(mj);
+        if (i === CYCLES) after100 = wasmHeapBytes(mj);
+      }
+      expect(after10).toBeGreaterThan(0);
+      expect(after100 - after10).toBeLessThanOrEqual(GROWTH_LIMIT_BYTES);
     },
     CYCLE_TEST_TIMEOUT_MS,
   );

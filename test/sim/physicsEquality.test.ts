@@ -430,8 +430,8 @@ const ACCEPTED_MODEL_DIFFS: ReadonlySet<string> = new Set([
   // Compilation signature (bigint). Measured: deterministic (two compiles of the
   // original give 16174875854919675633, the web model 2268041273541921445), and
   // different because the compiled model differs. It identifies the model an
-  // MjData was made for; each variant only ever steps its own MjData. Not listed
-  // in src/sim/README.md's table at the time of writing.
+  // MjData was made for; each variant only ever steps its own MjData. Listed in
+  // the difference table of src/sim/README.md.
   "signature",
 ]);
 

@@ -49,7 +49,7 @@ jobs:
       - run: npm run build
 
   bench:
-    name: Training budget (report only)
+    name: Real 9-input demo training (fails on drift, time report only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,8 +59,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Report-only until the shared runner's speed is calibrated against the
-      # budget; then switch to `npm run bench -- --check` (fails at budget + 20%).
+      # Times the real 9-input demo training, the same workload as the browser
+      # self-check. The training data is the scripted sample demos, not demos
+      # recorded by a person. The job fails if that workload drifts (input size,
+      # sample count or weight hash). The time is report-only until the shared
+      # runner's speed is calibrated against the budget; then switch to
+      # `npm run bench -- --check` (also fails at budget + 20%).
       - run: npm run bench
 
   sim-bench:
@@ -79,6 +83,10 @@ jobs:
       # report-only until the shared runner is calibrated against the physics
       # budget (20 rollouts x 10 s simulated: target <= 5 s, budget 10 s); then
       # switch to --check, which gates both.
+      # The speed number is physics only, with an idle arm. The full rollout
+      # workload (workload C: state, policy, IK and physics with grasps) is
+      # measured by `npm run bench:browsers`; no CI job records or checks a time
+      # for it. Time workload C before switching a speed gate on.
       - run: npm run bench:sim -- --check-size
 
   web-e2e:

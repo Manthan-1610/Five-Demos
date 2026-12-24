@@ -5,9 +5,11 @@
  *
  * Usage: npm run lesson
  *
- * The toy task (test/fixtures/planarTask.ts) is a stand-in until the MuJoCo
- * task exists. Its numbers say whether the training core can show the lesson
- * at all, not how the real product will tune.
+ * This runs the toy task (test/fixtures/planarTask.ts), not the real one, the
+ * MuJoCo prototype scene in src/sim. The real task has only one block start so
+ * far (known issue D1 in docs/known-issues.md), so it cannot run this
+ * comparison yet. The toy numbers say whether the training core can show the
+ * lesson at all, not how the real product will tune.
  */
 import { Policy } from "../src/core/policy.js";
 import { trainPolicy, type TrainConfig } from "../src/core/train.js";

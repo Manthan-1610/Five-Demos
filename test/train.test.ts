@@ -49,7 +49,7 @@ describe("training determinism", () => {
   });
 });
 
-describe("policy sanity", () => {
+describe("policy sanity (toy task)", () => {
   const d = fiveDemos();
   const { policy, epochLoss } = trainPolicy(d, CFG);
   const pi = new Policy(policy);

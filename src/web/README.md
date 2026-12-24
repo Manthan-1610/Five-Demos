@@ -20,7 +20,7 @@ beyond a plain-DOM control strip.
 | `renderer.ts` | Three.js scene from `visualGeoms()` / `meshGeometry()`, pose updates, table ray-cast, camera. |
 | `input.ts` | Mouse and keyboard on the canvas, one shared code path. |
 | `hook.ts` | The read-only `window.__fiveDemos` hook. |
-| `simApi.ts` | The prototype page's single import door into src/sim. |
+| `simApi.ts` | The prototype worker's only door to `src/sim/index.ts`. The main thread imports types and constants from `src/sim/prototypeApi.ts`. |
 | `selfcheck/` | The self-check page; files listed under "Self-check page". |
 
 ## Commands

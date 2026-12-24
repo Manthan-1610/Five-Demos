@@ -6,9 +6,9 @@
  * Its fetched body is decoded with DecompressionStream("gzip") ONLY if it
  * starts with the gzip magic bytes 1f 8b. Otherwise the server sent the file
  * with Content-Encoding: gzip and the browser has already inflated it (some
- * dev/preview servers do this; GitHub Pages does not), so the bytes are used
- * as they are: no double decode. Every other path is plain and its key is
- * its path.
+ * dev/preview servers do this; GitHub Pages is expected not to, which has not
+ * been measured), so the bytes are used as they are: no double decode. Every
+ * other path is plain and its key is its path.
  */
 
 const GZ_SUFFIX = ".gz";

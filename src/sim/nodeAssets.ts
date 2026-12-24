@@ -15,11 +15,9 @@
  *   SOURCE.md in assets/so101_web/ are never read.
  *
  * The gunzip step is the ONLY difference between the variants in this glue.
- * A future browser glue would fetch the same files and decode each .gz with
- * `new Response(blob.stream().pipeThrough(new DecompressionStream("gzip")))`
- * (DecompressionStream('gzip')) before handing the decoded bytes to
- * loadSpikeScene(); src/sim/index.ts stays platform-neutral and only ever
- * sees decoded bytes.
+ * The browser glue is src/web/gzip.ts: it fetches the same files and decodes
+ * each .gz with DecompressionStream("gzip"). src/sim/index.ts stays
+ * platform-neutral and only ever sees decoded bytes.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -69,7 +67,7 @@ export interface ShippedSceneFile {
   readonly shipped: Uint8Array;
   /** Bytes loaded into the VFS (gunzipped if precompressed, else === shipped). */
   readonly decoded: Uint8Array;
-  /** True for a pre-compressed .gz file (served as-is, decoded by the glue). */
+  /** True for a pre-compressed .gz file (decoded by the glue). */
   readonly precompressed: boolean;
 }
 

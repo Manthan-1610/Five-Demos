@@ -78,7 +78,7 @@ Source: `browsers.json` `engines[].report.rollouts`.
 **The 10 s verdict rests on C**, which is slower in every engine. The notes inside `browsers.json` do not say this.
 
 - **P, the trained policy, measures cost only.** Its 20 rollouts are identical, because the scene loader accepts only one block start. P never closes the gripper and never runs an automatic sequence: the arm moves above the block and hovers. It lifted the block in 0 of 20 rollouts. P covers policy inference, IK and physics without a grasp.
-- **C, the recorded demos, carries the grasp cost.** It replays the 10 scripted demos twice each, with their automatic sequences. The policy runs every tick and its output is discarded. C lifted the block in 20 of 20 rollouts, and every demo reached its `finalStateHash` at its last tick.
+- **C, the scripted demos, carries the grasp cost.** It replays the 10 scripted demos twice each, with their automatic sequences. The policy runs every tick and its output is discarded. C lifted the block in 20 of 20 rollouts, and every demo reached its `finalStateHash` at its last tick.
 - **No claim about learning.** Neither workload says how well the policy learns the task.
 - **Splitting the work is safe.** 1 and 4 workers give the same combined hash: P `fb7ee9fdc84dd547`, C `061793bd85466b27`. Four workers make C about 3 times faster, which is the fallback for slower machines.
 - **Worker start-up is not in the table.** With 1 worker, starting it, loading MuJoCo and compiling the scene add up to 229 ms (Chromium), 304 ms (Firefox) and 397 ms (WebKit). With 4 workers started together, the slowest adds up to 351, 531 and 740 ms. This is one sample per engine (`rollouts.data.runs[].setup`).
@@ -148,9 +148,10 @@ Close-ups of two possible folded faces, seen from 25 mm. A folded face is a smal
 
 ## Delivery size
 
-**Answer.** The first load is 2,329,664 B in 24 files, against a budget of 5,000,000 B. The self-check page adds none of its own files to it.
+**Answer.** At commit `f548c5b` the first load was 2,329,664 B in 24 files, against a budget of 5,000,000 B. The self-check page adds none of its own files to it.
 
-- **Source:** this figure comes from running `npm run build` and then `size:web` with `--check --out <file>`, not from a committed JSON file. The committed [web-size.json](../../bench/results/web-size.json) dates from task 2 and says 2,329,401 B, which is 263 B less. The first load now has one file more than in task 2: a small Vite helper that both pages share.
+- **Update 2026-12-24:** at commit `f5005a3` the first load is 2,330,012 B in 24 files, 348 B more and still inside the budget. It was measured the same way.
+- **Source:** the `f548c5b` figure comes from running `npm run build` and then `size:web` with `--check --out <file>`, not from a committed JSON file. The committed [web-size.json](../../bench/results/web-size.json) dates from task 2 and says 2,329,401 B, which is 263 B less. The first load has one file more than in task 2: a small Vite helper that both pages share.
 - **Checking a real host:** `npm run check:delivery -- <url>` requests each first-load file from a site and counts the bytes really sent. Run `npm run build` first. It exits 1 if the total is over budget or a file is missing, and 2 for bad arguments ([check-delivery.ts](../../scripts/check-delivery.ts)).
 - **Not yet used on the live site.** It has been run against local servers only. A host that does not gzip `mujoco.wasm` goes over budget.
 

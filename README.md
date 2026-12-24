@@ -4,7 +4,7 @@
 
 Five Demos will be a free browser playground for robot imitation learning. You show a simulated robot arm a task a few times with your mouse. A small neural network learns from your demonstrations in seconds, right in your browser. Then you watch where it succeeds and where it fails. Nothing to install, no GPU, no account.
 
-The lesson it teaches: a robot that copies a few perfect examples works only near the places you showed it. Move the block a few centimetres and it falls apart. Spread-out and slightly messy demonstrations fix that.
+The lesson it is designed to teach: a robot that copies a few perfect examples works only near the places you showed it. Move the block a few centimetres and it falls apart. Spread-out and slightly messy demonstrations should fix that. This has not been shown on the real physics task yet. In a toy version of the task, success fell as the block moved away from the demonstrated starts, but slightly messy (noisy) demos did not help, and spread-out demos were not tested. See [the toy results](#what-the-toy-task-showed).
 
 > **Status: week-1 spike.** This repo currently holds the training core, the physics-engine spike (MuJoCo running in Node and in browsers) and a minimal browser prototype from spike task 2: drive the SO-101 gripper with the mouse or keyboard, record, export and import demos, and get an in-page route-divergence report. A browser self-check page from spike task 4 checks determinism and speed; its golden values match in Chromium, Firefox and Playwright's WebKit (not Safari). The prototype is not the MVP UI: there is no training, success heatmap or share link yet.
 
@@ -14,8 +14,8 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | --- | --- |
 | `src/core/` | The deterministic training core: seeded random numbers, a small neural network (MLP), the Adam optimiser and the training loop. Plain TypeScript, no dependencies. |
 | `test/` | Unit tests, including a gradient check, determinism tests and golden hashes. |
-| `test/fixtures/planarTask.ts` | A toy 2D pick-and-place task that stands in for the real physics simulation until it exists. |
-| `bench/train.bench.ts` | The training-time benchmark. |
+| `test/fixtures/planarTask.ts` | A toy 2D pick-and-place task without physics. Its state is a simplified 7 numbers, not the real 9-number state of `src/sim/demo.ts`. The training-core tests, `npm run lesson` and the self-check page use it. |
+| `bench/train.bench.ts` | The training-time benchmark. It times the real 9-input demo training on the scripted sample demos, the same workload as the browser self-check, and fails if that workload changes. |
 | `src/sim/` | A deterministic, platform-neutral wrapper around the official `@mujoco/mujoco` WebAssembly build. It loads the spike scene in two variants: `"web"` (the default) and `"original"`. `nodeAssets.ts` is the Node-only file loading; it gunzips the web model's `.gz` files before handing decoded bytes to `index.ts`. See [src/sim/README.md](src/sim/README.md). |
 | `src/sim/` (task 2 modules) | The prototype's deterministic simulation side: `prototype.ts` (scene and 50 Hz controller), `ik.ts` (damped least-squares IK on a scratch `MjData`), `control.ts` (constants, reachable region and cursor clamp), `session.ts` (fixed-timestep loop, recording, success detection), `demo.ts` (state/action layout, demo file v1, replay, `demosToDataset`), `divergence.ts` (route-divergence metric) and `scriptedDemos.ts` (seeded scripted demos). See "Prototype API" in [src/sim/README.md](src/sim/README.md). |
 | `src/web/` | The browser app. The main thread renders with Three.js and handles mouse and keyboard input; a module Web Worker runs MuJoCo, IK, recording and replay, and gunzips the `.gz` meshes with `DecompressionStream`. It exposes the read-only `window.__fiveDemos` test hook. See [src/web/README.md](src/web/README.md). |
@@ -26,26 +26,26 @@ The lesson it teaches: a robot that copies a few perfect examples works only nea
 | `assets/scenes/so101_prototype_web.xml` | The prototype scene: the web model, table and 3 cm block (moved to (0.21, 0)), plus a visual-only target marker and a `home` keyframe. |
 | `scripts/divergence.ts`, `scripts/route-shapes.ts` | The `npm run divergence` CLI, which validates an exported demo file and prints its route-divergence report, and `npm run route-shapes`, which replays each demo and reports how its approach and carry paths bend. |
 | `test/sim/prototype/` | Prototype tests: IK, recorder layout, replay determinism, hostile demo files, the divergence metric and its CLI. |
-| `test/web/` | Self-check and delivery tests: the expected values recomputed in Node, the report validators, the committed `browsers.json`, the first-load file list, `check:delivery`, and a check that `src/core` and `src/sim` call only exactly defined `Math` functions and `mujoco.wasm` imports none. |
-| `e2e/`, `playwright.config.ts` | Playwright smoke and end-to-end tests. `npm run e2e` runs all of them in Chromium; `npm run e2e:browsers` runs the prototype smoke test and the self-check tests in Firefox and WebKit. Not part of `npm test`. |
+| `test/web/` | Self-check and delivery tests: the expected values recomputed in Node, the report validators, the committed `browsers.json`, the first-load file list, `check:delivery`, policy sanity on the scripted sample demos (`demoPolicy.test.ts`: how well the policy fits the demos, not whether it can do the task), and a check that `src/core` and `src/sim` call only exactly defined `Math` functions and `mujoco.wasm` imports none. |
+| `e2e/`, `playwright.config.ts` | Playwright end-to-end tests. `npm run e2e` runs all of them in Chromium. `npm run e2e:browsers` runs `prototype.e2e.ts` (the whole prototype suite) and `selfcheck.e2e.ts` in Firefox and WebKit. `fullReport.e2e.ts`, `import.e2e.ts` and `divergenceProbes.e2e.ts` run in Chromium only. Not part of `npm test`. |
 | `bench/prototype.bench.ts`, `bench/web-size.ts`, `bench/frames.ts` | Task-2 measurements: IK, reachability, vertical schemes, tick cost and divergence validation; the size of the web build; headless frame timing and input latency. |
 | `bench/browsers.ts`, `bench/web/` | Task-4 measurements: runs the self-check page headless in Chromium, Firefox and WebKit. `bench/web/` holds helpers shared by the web benches and the two scripts below. |
 | `scripts/check-delivery.ts` | `npm run check:delivery`: what a host really sends for the first load, against the 5,000,000 B budget. |
 | `scripts/compare-arm.ts`, `docs/spike/images/` | `npm run compare:arm` and the images it writes: the original arm next to the simplified web arm, for a person to judge. |
-| `bench/prototype/` | Two sample demo files written by the bench: `sample-same.demos.json` and `sample-3left2right.demos.json`. |
+| `bench/prototype/` | Three demo files. `sample-same.demos.json` and `sample-3left2right.demos.json` hold 5 scripted demos each and are written by `npm run bench:proto`. `founder-2026-12-23.demos.json` holds 5 demos recorded by the founder and is not generated. |
 | `assets/so101/` | The MuJoCo Menagerie SO-101 arm, vendored unmodified at commit `79a68d4`, with its own Apache-2.0 `LICENSE` and a `SOURCE.md`. Still loadable as the `"original"` variant. |
 | `assets/so101_web/` | The derived web model: a **modified** copy of `assets/so101/` with simplified visual meshes, shipped as `.gz` files. It has its own byte-identical `LICENSE` and a `SOURCE.md` that records every change (Apache-2.0 §4(b)). Generated; do not edit by hand. |
 | `assets/scenes/so101_block.xml` | The original spike scene: the arm, a table and a 3 cm block. Unmodified; the `"original"` variant. |
 | `assets/scenes/so101_block_web.xml` | The default (`"web"`) spike scene. Identical to `so101_block.xml` except that it includes `../so101_web/so101.xml`, sets `meshdir` to `../so101_web/assets`, and its header comment says it uses the modified copy (comments do not reach MuJoCo). Generated. |
 | `scripts/` | `build-web-assets.ts` (with helpers in `scripts/lib/`) regenerates `assets/so101_web/` and the web scene from the unmodified originals. Run it with `npm run assets:web`. |
-| `test/sim/` | Physics spike tests: loading, settling, determinism goldens, memory, license, the web model, compiled-physics equality between the two variants, and the generator's outputs. |
+| `test/sim/` | Physics spike tests: loading, settling, determinism goldens, memory (spike and prototype scenes), license, the web model, compiled-physics equality between the two variants, and the generator's outputs. |
 | `bench/sim.bench.ts` | Physics spike measurements: size, speed, memory and relaxed SIMD. |
 | `bench/results/` | Committed bench JSON: [sim.web.json](bench/results/sim.web.json) and [sim.original.json](bench/results/sim.original.json) (task 1); [prototype.json](bench/results/prototype.json), [web-size.json](bench/results/web-size.json) and [frames.headless.json](bench/results/frames.headless.json) (task 2); [browsers.json](bench/results/browsers.json) (task 4). |
 | `docs/spike/task1-mujoco.md` | The full record of spike task 1. |
 | `docs/spike/task2-mouse-control.md` | The full record of spike task 2: Q1–Q4, decisions, limitations and the founder's steps. |
 | `docs/spike/task4-browsers.md` | The full record of spike task 4: determinism, speed, load and frame rate in three browser engines, the arm images, and how to run the self-check yourself. |
 | `docs/spike/mesh-simplification.md` | The full record of the mesh simplification: method, error bound, per-mesh table and determinism. |
-| `docs/known-issues.md` | Open bugs, edge cases and architectural debt, with when to fix each. Read it before changing code. |
+| `docs/known-issues.md` | Open bugs, edge cases and architectural debt, with when to fix each, and the week-1 work that is not built or still open. Read it before changing code. |
 
 ## Commands
 
@@ -54,7 +54,8 @@ npm install
 npm test            # unit tests
 npm run lint        # includes the determinism lint rules for src/core and src/sim
 npm run typecheck
-npm run bench       # time training on 2,500 samples; add -- --check to enforce the budget
+npm run bench       # time the real 9-input demo training (scripted sample demos); exits 1 if the workload drifts;
+                    #   add -- --check to also exit 1 if the median is more than 20% over 5 s
 npm run bench:sim   # physics spike on the web model: size, speed and memory as JSON (about 25 s)
                     #   -- --check       exit 1 if the speed rule fails or engine + model wire bytes exceed 5,000,000
                     #   -- --check-size  the size gate only
@@ -88,7 +89,7 @@ npm run bench:frames  # after build: headless Chromium frame timing and input la
 # Browser engines (spike task 4)
 npx playwright install chromium firefox webkit   # once: the browser builds the commands below use
 npm run preview         # after build: open http://localhost:4173/selfcheck.html and keep the tab visible
-npm run e2e:browsers    # build, then the smoke and self-check tests in Firefox and WebKit
+npm run e2e:browsers    # build, then prototype.e2e.ts and selfcheck.e2e.ts in Firefox and WebKit
                         #   stop a running preview first: the tests need port 4173
 npm run bench:browsers  # build, then the self-check page headless in Chromium, Firefox and WebKit.
                         #   Overwrites the committed bench/results/browsers.json unless you pass --out
@@ -172,7 +173,7 @@ The spike checked whether three browser engines give the same results as Node, a
 | Q3: how long does it load, and how much memory does it take? | Median load to Ready: Chromium 0.57 s, Firefox 0.94 s, WebKit 0.67 s (localhost, cold cache, no network). WebAssembly heap: 61,669,376 B per worker in all three. `DecompressionStream` decodes a gzip test file correctly in all three. | Measured; no budget set |
 | Q4: does it draw at 60 fps? | Headless Chromium on the laptop's Intel UHD GPU: 6.1 ms median frame interval on an 863 × 606 px canvas. This was an automated run, so it is not a 60 fps verdict. In four informal visible runs, not in `browsers.json`, three gave a 6.1 ms median and one gave 30.5 ms, cause unknown ([details](docs/spike/task4-browsers.md#q4-frame-rate)). | **Open**: a person must open the self-check page in a normal window, twice |
 | Q5: does the simplified arm look right? | [Side-by-side images](docs/spike/images/) from 5 angles, plus 2 close-ups of possible folded faces. `npm run compare:arm` counts 20 folded faces of 23,514 (12.47 mm²), by a heuristic based on normals. | **Open**: [the founder's verdict](docs/spike/task4-browsers.md#q5-how-the-simplified-arm-looks) |
-| First load | 2,329,664 B on the wire in 24 files, if the host gzips `mujoco.wasm`. This comes from running `npm run size:web -- --check --out <file>` on the current build; the committed `web-size.json` is from task 2. | **GO** (5 MB budget) |
+| First load | 2,330,012 B on the wire in 24 files at commit `f5005a3`, if the host gzips `mujoco.wasm`. This comes from running `npm run size:web -- --check --out <file>` on a clean build of that commit; the committed `web-size.json` is from task 2. | **GO** (5 MB budget) |
 
 The rollout times are for the slower of two workloads: the 10 scripted sample demos, each replayed twice, with the policy network evaluated every tick. The other workload runs a trained policy, but it is 20 identical rollouts that never close the gripper, so the verdict does not rest on it. These are timings only and say nothing about how well a policy learns.
 
@@ -191,15 +192,17 @@ See [docs/spike/task4-browsers.md](docs/spike/task4-browsers.md) for the full an
 
 ### Speed
 
-Measured on 2026-12-22 on the author's Windows laptop in Node 22.17, with `npm run bench`.
+Measured on 2026-12-24 on a Windows 11 laptop (Intel Core i7-11800H) in Node 22.17.1, with `npm run bench`: 5 training runs on the 10 scripted sample demos (2,332 samples, padded to 2,500 by repeating the first rows). A background utility was running, so the machine was not idle.
 
 | Measure | Result | Design-doc budget |
 | --- | --- | --- |
-| Training, 2,500 samples, 100 epochs, 7-64-64-3 network | **3.1 s median** (3.3 s first run) | under 5 s |
-| Time per epoch | 31 ms | n/a |
-| Epochs that fit the budget | 159 | n/a |
+| Training, 2,500 samples, 100 epochs, 9-64-64-3 network | **3,507 ms median** (3,553 ms first run) | under 5 s |
+| Time per epoch | 35.07 ms | n/a |
+| Epochs that fit the budget | 142 | n/a |
 
-**Decision provisionally confirmed:** a hand-written MLP with Adam in TypeScript looks fast enough, so the TensorFlow.js fallback isn't needed yet. This was measured in Node on one laptop, with about 1.6× headroom. The budget is for a mid-range laptop running a browser Web Worker, so re-measure there before treating it as settled, and before optimising anything. In a Web Worker on the same laptop, the 9-64-64-3 network trains in 2.93 to 4.17 s median, depending on the browser engine ([task 4](#spike-results-browser-engines-task-4)); a mid-range laptop is still unmeasured, so the decision stays provisional.
+Other runs on the same day, with uncontrolled load on the machine, gave medians from about 3.4 to 4.5 s, so the headroom was between about 1.1× and 1.5× (1.4× for the run in the table). An older toy measurement (2026-12-22, same laptop, 7-64-64-3 network on toy data) gave a 3.1 s median; `npm run bench` no longer runs that workload.
+
+**Decision provisionally confirmed:** a hand-written MLP with Adam in TypeScript looks fast enough, so the TensorFlow.js fallback isn't needed yet. This was measured in Node on one laptop, with about 1.1× to 1.5× headroom depending on the load. The budget is for a mid-range laptop running a browser Web Worker, so re-measure there before treating it as settled, and before optimising anything. In a Web Worker on the same laptop, the 9-64-64-3 network trains in 2.93 to 4.17 s median, depending on the browser engine ([task 4](#spike-results-browser-engines-task-4)); a mid-range laptop is still unmeasured, so the decision stays provisional.
 
 ### What the toy task showed
 
@@ -212,13 +215,13 @@ These numbers come from a toy 2D pick-and-place task, not the real physics simul
 | Moved 3 cm along the approach (±y) | 4/25, 7/25 | 0/25 | 1/25, 6/25 |
 | Moved 6 cm (+x, −y) | 4/25, 0/25 | 0/25 | 2/25, 0/25 |
 
-**1. The gripper command needs its own loss.** The first version predicted the gripper command (open or closed) with the same squared-error loss as the motion. A demo contains the toggle as one rare step, and squared error smoothed it into a slow ramp. The policy only "decided" to close after it had already passed the block, so it never picked the block up: 0 of 25. Treating the gripper as a yes/no output with a logistic loss fixed it. Mouse demos will contain the same one-click toggles, so this applies to the real task too.
+**1. The gripper command needs its own loss.** The first version predicted the gripper command (open or closed) with the same squared-error loss as the motion. A demo contains the toggle as one rare step, and squared error smoothed it into a slow ramp. The policy only "decided" to close after it had already passed the block, so it never picked the block up: 0 of 25. Treating the gripper as a yes/no output with a logistic loss fixed it. Mouse demos will contain the same one-click toggles, so the real task probably needs this loss too. There it has not been enough so far: a policy trained with it on the scripted sample demos is still wrong at all 20 ticks where the gripper command changes.
 
 **2. Distribution shift shows up, and its direction matters.** Success falls as the block moves away from where it was demonstrated. Moving it 3 cm along the approach direction hurts far more than moving it 3 cm sideways. The success heatmap should make that visible, which is promising for the lesson.
 
 **3. Open risk: some seeds fail completely.** One training seed in five fails every run, even from the demonstrated starts (seed 13 with clean demos, seed 15 with noisy ones). The other seeds mostly succeed. A player would see that as random failure, which the design doc lists as its biggest risk. Before tuning the real task, find out whether this persists there. Possible fixes are more epochs, training a few seeds and keeping the one with the best demo fit, or a fixed, vetted seed per preset.
 
-**4. Open: noise didn't help here.** The design doc expects demos with injected noise to generalise best. On the toy task they did no better. The toy may be too crude to show the effect, so this stays an acceptance check for the physics task.
+**4. Open: noise didn't help here.** The design doc expects demos with injected noise to generalise best. On the toy task they did no better. The toy may be too crude to show the effect, so the question stays open for the physics task. The learning-design acceptance test that should answer it is planned and not built: see [what is not built or still open](docs/known-issues.md#not-built-or-still-open-from-week-1).
 
 ## License
 

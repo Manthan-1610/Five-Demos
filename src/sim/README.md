@@ -46,9 +46,10 @@ hashes. The original stays loadable for comparison (`--original` in the bench).
 
 GitHub Pages gzips `.js`, `.wasm` and `.xml`, but serves `.stl` uncompressed
 and never serves brotli. So every web mesh is shipped pre-compressed as
-`<name>.<ext>.gz` (served as-is: its wire cost is its file size), while the
-XML files stay plain text. The glue decodes each `.gz` and keys it by its path
-minus `.gz`, which is exactly what the derived XML references.
+`<name>.<ext>.gz`, while the XML files stay plain text. The `.gz` files are
+expected to be served as-is, which has not been measured on a live deploy;
+their wire cost is then their file size. The glue decodes each `.gz` and keys
+it by its path minus `.gz`, which is exactly what the derived XML references.
 
 Two names are involved. The **map key** is what `readSpikeSceneFiles()`
 returns and `loadSpikeScene()` accepts: a forward-slash repo-relative path
@@ -194,6 +195,7 @@ mesh declaration that was removed:
 | `geom_size`, `geom_rbound`, `geom_aabb`, `geom_pos`, `geom_quat` | 17 of the 20 visual geoms (contype = conaffinity = 0): those that use a simplified mesh | | computed from the mesh geometry; the compiler re-centres each mesh on its own frame (`mesh_pos`/`mesh_quat`) and folds that offset into the geom frame. Max absolute difference: size 1.35e-4 m, rbound 1.17e-4 m, aabb 1.14e-4 m, pos 9.59e-5 m, quat component 3.46e-3. The camera-mount mesh geom and its 2 box geoms are equal |
 | Visual mesh data (13 meshes) | all 18 meshes: 173,564 vertices, 348,164 faces | all 17 meshes: 17,165 vertices, 35,308 faces | simplified (see `assets/so101_web/SOURCE.md` for per-mesh counts). Every `mesh_*` array, `bvh_*` (`nbvh` 696,367 vs 70,656) and `nbuffer` (62,765,547 vs 6,452,331 B) follow |
 | `nmesh`, `geom_dataid`, `names`, `paths`, `name_meshadr`/`name_matadr`/`name_actuatoradr` | 18 meshes | 17 | the unused `moving_jaw_so101_gripper_v1` declaration is gone, so mesh ids and name offsets shift (mesh geoms are compared by mesh name) |
+| `signature` | 16174875854919675633 | 2268041273541921445 | a checksum of the compiled model, so it changes with the mesh data |
 
 **Equal, and relevant to the dynamics**: `stat.meaninertia`
 (0.024454363893321517) and `stat.meanmass` (0.07471666666666667) are
@@ -239,13 +241,20 @@ d20a7c40c02c1df6 at 1,000, 240ebed013abbd7a at 1,500 and 126611e58e73f0ef at
 ends at (0.395921, 0.047369, 0.014892), on the floor, so arm-block and
 block-floor contacts are exercised.
 
-`physicsEquality.test.ts` does **not** assert the differing fields. It only
-checks that every geom that differs in its compared set (plus `geom_rbound`)
-is a visual mesh geom. A test could pin the differences as a known-diff list:
-`dof_length` indices 0, 1, 3, 4 and 5, the three `stat` fields above, and
-the 17 visual geom ids 2, 3, 4, 5, 6, 8, 10, 11, 13, 15, 17, 19, 20, 22, 24,
-25 and 43. Asserting `stat.meaninertia`, `stat.meanmass` and
-`opt.enableflags === 0` equal would also guard the argument above.
+**What the test checks.** `test/sim/physicsEquality.test.ts` guards the
+argument above:
+
+- It holds a list of the accepted differences. A completeness guard fails if
+  any other `MjModel`, `MjOption` or `MjStatistic` field differs. The raw
+  `buffer` and the `vis` settings are not compared.
+- The differences in geom size, bounds, position and rotation sit on exactly
+  the 17 visual geoms 2, 3, 4, 5, 6, 8, 10, 11, 13, 15, 17, 19, 20, 22, 24, 25
+  and 43.
+- `dof_length` differs only at DOFs 0, 1, 3, 4 and 5, each by at most 2.5e-3
+  relative and 0.5 mm.
+- Sleeping is off in both models (`opt.enableflags` is 0).
+- `stat.meaninertia` and `stat.meanmass` are bitwise equal.
+- The 2,000-step driven run above gives identical states in both models.
 
 ## Scene (`assets/scenes/so101_block_web.xml` and `assets/scenes/so101_block.xml`)
 

@@ -8,8 +8,8 @@
  * - wireBytes: gzip-9 (node:zlib level 9) for text-like files (.html, .js,
  *   .mjs, .css, .wasm, .xml, .json, .md, .txt, .svg and the extension-less
  *   LICENSE / NOTICE), which a static host such as GitHub Pages gzips; the
- *   file size for pre-compressed .gz files, which are served as-is; the file
- *   size for anything else.
+ *   file size for pre-compressed .gz files (expected to be served as-is; not
+ *   measured on a live deploy); the file size for anything else.
  * - First-load subset: everything fetched until the arm renders, derived
  *   deterministically from dist/.vite/manifest.json and
  *   PROTOTYPE_SHIPPED_PATHS: index.html, the entry chunk with its static
@@ -44,7 +44,7 @@ const TEXT_EXTENSIONS = new Set([".html", ".js", ".mjs", ".css", ".wasm", ".xml"
 const TEXT_BASENAMES = new Set(["LICENSE", "NOTICE"]);
 
 export const WIRE_RULE =
-  "wireBytes = gzip-9 (node:zlib level 9) for .html/.js/.mjs/.css/.wasm/.xml/.json/.md/.txt/.svg files and the extension-less LICENSE/NOTICE text files, which a static host such as GitHub Pages gzips; the file size for pre-compressed .gz files, which are served as-is; the file size for any other file.";
+  "wireBytes = gzip-9 (node:zlib level 9) for .html/.js/.mjs/.css/.wasm/.xml/.json/.md/.txt/.svg files and the extension-less LICENSE/NOTICE text files, which a static host such as GitHub Pages gzips; the file size for pre-compressed .gz files (expected to be served as-is; not measured on a live deploy); the file size for any other file.";
 
 type WireEncoding = "gzip-9 by the host" | "pre-compressed .gz, served as-is" | "none: the host serves it uncompressed";
 

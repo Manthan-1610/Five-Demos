@@ -201,7 +201,7 @@ The generator's check also compares further joint, DOF, actuator and contact-geo
 | `dof_length` on DOFs 0, 1, 3, 4 and 5 | Read only by island sleeping, which is off (`opt.enableflags` is 0 in both). **If sleeping is ever turned on, the variants could diverge.** |
 | `stat.meansize`, `stat.extent`, `stat.center` | Read only by visualisation code (camera defaults, clip planes, decoration scale). `stat.meanmass` and `stat.meaninertia` are equal. |
 | Visual mesh data, `nmesh` (18 vs 17), mesh ids and name offsets | Simplified meshes and the deleted declaration. Mesh geoms are compared by mesh name. |
-| `MjModel.signature` | Deterministic in both variants (original 16174875854919675633, web 2268041273541921445). It is a checksum of the model, so it changes with the mesh data. The physics-equality test accepts it with a comment; the src/sim/README.md table does not list it yet. |
+| `MjModel.signature` | Deterministic in both variants (original 16174875854919675633, web 2268041273541921445). It is a checksum of the model, so it changes with the mesh data. The physics-equality test accepts it with a comment. |
 
 **Driven run.** Beyond the goldens, a 2,000-step run with a deterministic triangle-wave control on every actuator gave identical `stateHash` values for both variants at steps 500, 1,000, 1,500 and 2,000 (`7ef2b505a1c817b3`, `d20a7c40c02c1df6`, `240ebed013abbd7a`, `126611e58e73f0ef`). In that run the arm pushes the block off the table, so arm-block and block-floor contacts are exercised. Details are in src/sim/README.md.
 
@@ -247,9 +247,9 @@ For the golden state hashes themselves: CI on `df28f4a` passed the golden tests 
 
 ## Tests
 
-`npm test` is 18 files: 210 tests pass and 2 are skipped. The 2 skips are the opt-in generator spawn tests in [`test/sim/generator.test.ts`](../../test/sim/generator.test.ts), enabled with `FIVE_DEMOS_GENERATOR_CHECK=1` (about 28-44 s, which is why they are opt-in; CI runs the same `--check` as its own step). New test files cover the web model, physics equality, the SOURCE.md table against the files on disk, the committed bench results, static guards (for example no `node:*` import or decompression in `src/sim/index.ts`) and the tool-version guard. `npm test` measured 14.0 s and 14.2 s wall against 14.4 s at the df28f4a baseline, so growth is about 0 s against the +20 s limit.
+At the end of this task, `npm test` was 18 files: 210 tests passed and 2 were skipped. (Update 2026-12-24: it is now 39 files, with 624 passed, 1 expected fail and 2 skipped.) The 2 skips are the opt-in generator spawn tests in [`test/sim/generator.test.ts`](../../test/sim/generator.test.ts), enabled with `FIVE_DEMOS_GENERATOR_CHECK=1` (about 28-44 s, which is why they are opt-in; CI runs the same `--check` as its own step). New test files cover the web model, physics equality, the SOURCE.md table against the files on disk, the committed bench results, static guards (for example no `node:*` import or decompression in `src/sim/index.ts`) and the tool-version guard. `npm test` measured 14.0 s and 14.2 s wall against 14.4 s at the df28f4a baseline, so growth is about 0 s against the +20 s limit.
 
-CI's size gate today is the live engine + model wire-size test in [`test/sim/webAssetsSource.test.ts`](../../test/sim/webAssetsSource.test.ts), which measures the engine files at test time. The CI `sim-bench` job also runs `npm run bench:sim -- --check-size`, which fails if engine + model wire bytes exceed 5 MB; speed stays report-only there.
+At the end of this task, CI's size gate was the live engine + model wire-size test in [`test/sim/webAssetsSource.test.ts`](../../test/sim/webAssetsSource.test.ts), which measures the engine files at test time. The CI `sim-bench` job also runs `npm run bench:sim -- --check-size`, which fails if engine + model wire bytes exceed 5 MB; speed stays report-only there. (Update 2026-12-24: the CI `web-e2e` job now also gates the whole first load, with `npm run size:web -- --check`; see [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).)
 
 ## How to regenerate and verify
 

@@ -8,8 +8,9 @@
  *   - size:   the files actually shipped for the variant. The primary metric
  *             is WIRE bytes as GitHub Pages would serve them: gzip-9 for .js,
  *             .wasm and .xml (Pages gzips those), the file size for
- *             pre-compressed .gz files (served as-is), and the file size for
- *             anything else (Pages serves .stl uncompressed). Engine + model
+ *             pre-compressed .gz files (expected to be served as-is; not
+ *             measured on a live deploy), and the file size for anything
+ *             else (Pages serves .stl uncompressed). Engine + model
  *             wire bytes are compared with "First load, compressed: under
  *             5 MB" (5,000,000 B) and the 4,000,000 B GO line. Also reported:
  *             raw shipped and decoded sizes, brotli-11 of the files that are
@@ -277,8 +278,8 @@ function measureSize(variant: SceneVariant, engineDir: string) {
     units: "bytes; MB below means decimal megabytes (1 MB = 1,000,000 bytes)",
     wireRule:
       "wireBytes = gzip-9 (node:zlib level 9) for .js/.wasm/.xml, which GitHub Pages gzips; the file size for " +
-      "pre-compressed .gz files, which are served as-is; the file size for any other file (Pages serves .stl " +
-      "uncompressed). Brotli is reference only: Pages never serves brotli.",
+      "pre-compressed .gz files (expected to be served as-is; not measured on a live deploy); the file size for " +
+      "any other file (Pages serves .stl uncompressed). Brotli is reference only: Pages never serves brotli.",
     engine,
     model,
     totals: {
@@ -1016,7 +1017,7 @@ async function main(): Promise<number> {
     sizeMeetsGo: size.budget.meetsGo,
     speed: speed.projection.verdict,
     memory: memory.verdict,
-    browser: "not measured (spike task 4)",
+    browser: "not measured here; see bench/results/browsers.json (npm run bench:browsers)",
   };
 
   const json = JSON.stringify({ env, variant, size, speed, memory, relaxedSimd, variantComparison, decision }, null, 2);

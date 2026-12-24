@@ -1,9 +1,13 @@
 /**
- * A stand-in for the real MuJoCo task, used only by tests and benchmarks of
- * the training core: a point gripper on a 2D table picks up a block and puts
- * it on a target. It gives the trainer demo data with the same shape as the
- * design doc's state (gripper, block and target poses, gripper open/closed)
- * at the same rate (50 Hz), without depending on the physics spike.
+ * A simplified toy pick-and-place task without physics: a point gripper on a
+ * 2D table picks up a block and puts it on a target, at 50 Hz. Its state has 7
+ * numbers and no heights. It is NOT the real layout in src/sim/demo.ts, which
+ * has 9 numbers (it adds the gripper and block heights) in another order.
+ *
+ * Used by the training-core tests (test/train.test.ts, test/policy.test.ts),
+ * bench/lesson.ts and the shipped self-check page
+ * (src/web/selfcheck/goldens.ts; known issue D6 in docs/known-issues.md).
+ * Its output feeds golden hashes, so its behaviour must not change.
  *
  * State (7):  gx, gy, bx, by, tx, ty, closed
  * Action (3): dx, dy (metres per step), grip (1 = close, 0 = open)
@@ -24,7 +28,7 @@ export const TARGET: readonly [number, number] = [0.15, 0.15];
 /**
  * Euclidean length using only + * and sqrt. Math.hypot is not guaranteed to
  * give identical results across engines, and this fixture feeds golden-hash
- * tests that will also run in Firefox and WebKit.
+ * tests that also run in Firefox and WebKit.
  */
 export function norm2d(dx: number, dy: number): number {
   return Math.sqrt(dx * dx + dy * dy);

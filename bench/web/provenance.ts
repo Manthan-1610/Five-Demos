@@ -1,6 +1,7 @@
 /**
  * Provenance and statistics helpers for the web benches (bench/web-size.ts,
- * bench/frames.ts). Git is only READ (rev-parse, status --porcelain).
+ * bench/frames.ts, bench/browsers.ts). Git is only READ (rev-parse,
+ * status --porcelain).
  */
 import { execFileSync } from "node:child_process";
 import os from "node:os";

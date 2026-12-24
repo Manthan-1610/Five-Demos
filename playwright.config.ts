@@ -1,10 +1,12 @@
 /**
  * Playwright config for the browser tests in e2e/.
  *
- * - Projects: chromium runs every test; firefox and webkit run the prototype
- *   smoke test and the self-check tests. `npm run e2e` is Chromium only;
- *   `npm run e2e:browsers` runs firefox and webkit. The builds are the ones
- *   Playwright bundles, headless. Playwright's WebKit is not Safari.
+ * - Projects: chromium runs every test; firefox and webkit run
+ *   prototype.e2e.ts (the whole prototype suite) and selfcheck.e2e.ts.
+ *   fullReport.e2e.ts, import.e2e.ts and divergenceProbes.e2e.ts run in
+ *   Chromium only. `npm run e2e` is Chromium only; `npm run e2e:browsers`
+ *   runs firefox and webkit. The builds are the ones Playwright bundles,
+ *   headless. Playwright's WebKit is not Safari.
  * - Install the builds once: npx playwright install chromium firefox webkit
  * - Test files are the *.e2e.ts files under e2e/, so Vitest's default include
  *   (*.test.ts / *.spec.ts) never picks them up and `npm test` stays Node-only.

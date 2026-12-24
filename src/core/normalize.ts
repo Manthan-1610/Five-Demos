@@ -8,8 +8,9 @@ export interface Normalizer {
  * Dimensions whose spread is below this are treated as constant (std = 1).
  * Deliberately tiny for now. A dimension that barely varies in the demos
  * (std just above this) is scaled up enormously when evaluation moves it, so
- * the physics task should set per-dimension floors in physical units (for
- * example 1 mm for positions) once its state layout is fixed.
+ * the physics task needs per-dimension floors in physical units (for example
+ * 1 mm for positions). Its state layout is fixed (9 numbers, src/sim/demo.ts)
+ * but the floors are not set: see D8 in docs/known-issues.md.
  */
 const MIN_STD = 1e-6;
 
