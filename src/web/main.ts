@@ -200,7 +200,7 @@ function demo(cmd: DemoCommand, text?: string): void {
   send(m);
 }
 
-/** After a mouse click the keys belong to the scene again. Keyboard activation (detail 0) keeps focus on the button. */
+/** After a mouse click the keys belong to the scene again. Keyboard activation (detail 0) leaves focus where it is. */
 function focusSceneAfterMouse(ev: MouseEvent): void {
   if (ev.detail > 0) canvas.focus({ preventScroll: true });
 }
@@ -264,11 +264,13 @@ buttons["undo"]!.addEventListener("click", (ev) => {
     if (seriesDiscards) {
       lastDiscard = ev.timeStamp;
       undoWaitsForSeq = seq;
+      // Also from the keyboard: the button now reads UNDO_LABEL, so a Space meant for the gripper would delete a kept demo.
+      canvas.focus({ preventScroll: true });
     }
   }
   focusSceneAfterMouse(ev);
 });
-// Holding Enter repeats the click with detail 0, for longer than the guard time; only the first one counts.
+// Holding Enter repeats the click with detail 0; only the first one counts, so one long press removes one demo.
 buttons["undo"]!.addEventListener("keydown", (ev) => {
   if (ev.repeat && ev.key === "Enter") ev.preventDefault();
 });

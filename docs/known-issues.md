@@ -8,7 +8,7 @@ Open bugs, hidden edge cases and architectural debt. The first list comes from a
 | --- | --- |
 | [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, D1, D2, D3 |
 | [Before the first deploy](#before-the-first-deploy) | E10, E11, E12, E13, D4 |
-| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E22, D5, D6, D7 |
+| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, E21, E22, D5, D6, D7 |
 
 ## Before week-2 learning work
 
@@ -69,7 +69,7 @@ All five are low severity.
 
 ## When that code is next changed
 
-All twelve are low severity.
+All eleven are low severity.
 
 | Entry | Problem | Fix |
 | --- | --- | --- |
@@ -79,7 +79,6 @@ All twelve are low severity.
 | **E17.** `src/sim/divergence.ts` | The arm freezes for 0.1 to 0.2 s on demo buttons when about 20 similar demos are kept. | Recompute the route report only when the demo list changes. |
 | **E18.** `eslint.config.js` | The lint rule against clocks and random numbers misses the `globalThis.` form. No such code exists today. | Extend the rule and its tests. |
 | **E19.** `bench/web/browsersFile.ts` | The privacy clean-up also rewrites fixed fields for some user or computer names, so a finished benchmark is rejected. It fails loudly. | Clean only the free-text fields, and use replacement text that the pattern cannot match again. |
-| **E20.** `src/web/main.ts` | After a recording is discarded with the keyboard, focus stays on the button, which then reads "Undo last demo". Pressing Space more than half a second later, to grasp, deletes a kept demo. | Move focus to the scene after every discard, as Start does. The founder decides, because it changes keyboard behaviour. |
 | **E21.** `sampleAction` in `src/sim/session.ts` | An arrow key held while Start demo is clicked turns steering on. If the pointer then crosses the scene outside the reach region, the arm swings to the edge and the swing is recorded. | Clear held keys on reset, or let keys move the arm without turning on steering for far cursor positions. Fix together with E6. |
 | **E22.** `playwright.config.ts`, `e2e/prototype.e2e.ts` | If a program holds port 4173 but does not answer, the browser tests wait instead of failing at once. The keyboard test also holds each key for a fixed time, so it can fail if the page stalls for that long (reasoned, not reproduced). | Check the port before starting. Release the key after a number of ticks. |
 | **D5.** `src/sim/demo.ts` | Demos with injected noise have no place for both the intended action and the applied motion. | When noise is built, store a seed and amplitude per demo. This needs a new file version. |

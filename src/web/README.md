@@ -146,8 +146,10 @@ also disabled while recording.
 
 Focus: after a mouse click on Finish, Undo, Export or Import, focus returns to
 the scene, so arrows and Space steer the arm again. After keyboard activation it
-stays on the button. Start always moves focus to the scene. Pressing the mouse on a
-button or on the empty part of the strip never takes focus from the scene.
+stays on the button, with two exceptions that always move focus to the scene: Start,
+and discarding a recording. After a discard the button reads `Undo last demo`, so a
+Space meant for the gripper would otherwise delete a kept demo. Pressing the mouse on
+a button or on the empty part of the strip never takes focus from the scene.
 
 ## `window.__fiveDemos` (read-only)
 

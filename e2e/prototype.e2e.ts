@@ -538,6 +538,17 @@ test("holding Enter on Discard keeps every earlier demo", async ({ page }) => {
   await expectIdleButtons(page);
 });
 
+test("holding Enter on Undo removes one demo", async ({ page }) => {
+  await importFive(page);
+  await page.getByTestId("demo-undo").focus();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.down("Enter");
+    await waitInputsApplied(page);
+  }
+  await page.keyboard.up("Enter");
+  expect((await waitInputsApplied(page)).demoCount).toBe(4);
+});
+
 test("guard: a triple-click on Undo while not recording removes three demos", async ({ page }) => {
   await importFive(page);
   await page.getByTestId("demo-undo").click({ clickCount: 3 });
@@ -567,6 +578,22 @@ test("after a mouse click on Undo, Space over the scene toggles the gripper and 
   expect((await waitInputsApplied(page)).demoCount).toBe(4);
   await waitForSnapshot(page, "space to close the gripper", (s) => s.gripperClosed);
 });
+
+for (const key of ["Enter", "Space"]) {
+  test(`after a discard with ${key}, focus is on the scene and a later Space removes no demo`, async ({ page }) => {
+    await importFive(page);
+    await startRecording(page);
+    await page.getByTestId("demo-undo").focus();
+    await page.keyboard.press(key);
+    expect(await focusedTestId(page)).toBe("scene");
+    const s = await waitInputsApplied(page);
+    expect([s.recording, s.demoCount]).toEqual([false, 5]);
+    await page.waitForTimeout(600); // past the half second in which Undo ignores presses
+    await page.keyboard.press("Space");
+    expect((await waitInputsApplied(page)).demoCount).toBe(5);
+    await waitForSnapshot(page, "space to close the gripper", (p) => p.gripperClosed);
+  });
+}
 
 test("mouse clicks on the buttons return focus to the scene, keyboard activation keeps it on the button", async ({ page }) => {
   // A standing listener: Playwright turns file-chooser events on only while someone listens, and does so too late for a quick click.
