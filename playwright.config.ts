@@ -14,12 +14,14 @@
  *   already-running preview is reused; on CI a fresh one is always started.
  * - Reports: list on the console, html in playwright-report/; traces and
  *   failure screenshots in test-results/. CI (.github/workflows/ci.yml, job
- *   web-e2e) uploads both folders on failure.
+ *   web-e2e) uploads both folders on failure and also shows each failing test
+ *   as an annotation on the run page, which needs no GitHub sign-in to read.
  */
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}/`;
+const CI = process.env["CI"] !== undefined;
 const VIEWPORT = { width: 1280, height: 800 };
 /** What the engines other than Chromium run. */
 const CROSS_ENGINE = ["**/prototype.e2e.ts", "**/selfcheck*.e2e.ts"];
@@ -28,10 +30,10 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",
   outputDir: "test-results",
-  reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
+  reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }], ...(CI ? [["github"] as const] : [])],
   fullyParallel: false,
   workers: 1,
-  forbidOnly: process.env["CI"] !== undefined,
+  forbidOnly: CI,
   retries: 0,
   timeout: 120_000,
   expect: { timeout: 15_000 },
@@ -61,7 +63,7 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run preview",
     url: BASE_URL,
-    reuseExistingServer: process.env["CI"] === undefined,
+    reuseExistingServer: !CI,
     timeout: 240_000,
     stdout: "ignore",
     stderr: "pipe",
