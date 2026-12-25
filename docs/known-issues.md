@@ -135,7 +135,6 @@ The checks that only a person can do (a second self-check run in a visible windo
 - **Unexplained CI failure.** `web-e2e` failed once on `f5ba002`. Two fragile waits in the browser tests were fixed afterwards; a link to that failure is unproven.
 - **`bench:browsers`.** It can hang, a crash can hide a mismatch, and its validator accepts reduced workloads.
 - **CI actions** are not pinned to commit SHAs.
-- **Licences.** `public/NOTICE` marks four licence texts as `[MISSING]`: lodepng, Emscripten, musl and the LLVM runtime libraries. This blocks any public deploy; see Licensing in [the prototype report](spike/task2-mouse-control.md).
 
 ## What the audit did not cover
 

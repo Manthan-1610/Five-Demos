@@ -277,7 +277,7 @@ dist/NOTICE                         third-party notice (from public/NOTICE)
 dist/assets/so101_web/LICENSE, SOURCE.md
 dist/licenses/three.LICENSE         three.js MIT text (copied from node_modules/three/LICENSE)
 dist/licenses/vite.LICENSE.md       Vite MIT text (copied from node_modules/vite/LICENSE.md)
-dist/licenses/* (5 more)            texts for libraries inside mujoco.wasm (copied from licenses/)
+dist/licenses/* (9 more)            texts for software inside mujoco.wasm (copied from licenses/)
 ```
 
 Hashed bundles go to `bundle/` (`build.assetsDir`) so they never mix with the

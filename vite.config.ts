@@ -17,7 +17,7 @@
  * - The plugin below copies, byte for byte (fs.copyFile, no transforms):
  *   the 19 PROTOTYPE_SHIPPED_PATHS at their repo-relative paths, the repo
  *   LICENSE, assets/so101_web/LICENSE + SOURCE.md, the licences of three.js
- *   and Vite (to licenses/) and the texts in licenses/ for libraries inside
+ *   and Vite (to licenses/) and the texts in licenses/ for software inside
  *   mujoco.wasm. NOTICE comes from public/NOTICE. In dev the repo root is the
  *   server root, so the same paths are served directly.
  * - preview: port 4173, strictPort (the Playwright webServer and
@@ -41,8 +41,12 @@ export const EXTRA_DIST_FILES: readonly (readonly [string, string])[] = [
   ["assets/so101_web/SOURCE.md", "assets/so101_web/SOURCE.md"],
   ["node_modules/three/LICENSE", "licenses/three.LICENSE"],
   ["node_modules/vite/LICENSE.md", "licenses/vite.LICENSE.md"],
+  ["licenses/emscripten.LICENSE", "licenses/emscripten.LICENSE"],
   ["licenses/libccd.BSD-LICENSE", "licenses/libccd.BSD-LICENSE"],
+  ["licenses/llvm-libcxx.LICENSE.txt", "licenses/llvm-libcxx.LICENSE.txt"],
+  ["licenses/lodepng.LICENSE", "licenses/lodepng.LICENSE"],
   ["licenses/miniz.LICENSE", "licenses/miniz.LICENSE"],
+  ["licenses/musl.COPYRIGHT", "licenses/musl.COPYRIGHT"],
   ["licenses/qhull.COPYING.txt", "licenses/qhull.COPYING.txt"],
   ["licenses/tinyobjloader.LICENSE", "licenses/tinyobjloader.LICENSE"],
   ["licenses/tinyxml2.LICENSE.txt", "licenses/tinyxml2.LICENSE.txt"],

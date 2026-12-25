@@ -3,8 +3,7 @@ Five Demos: mouse-control prototype (web build)
 
 This NOTICE lists the third-party software included in this web build and
 where each licence text can be found. It is copied verbatim into dist/ by
-Vite (public/NOTICE). Texts that this build does not include yet are marked
-[MISSING]. They must be added before a public release.
+Vite (public/NOTICE).
 
 Files in this build
 -------------------
@@ -20,9 +19,11 @@ Files in this build
                                  node_modules/vite/LICENSE.md.
 - licenses/qhull.COPYING.txt, licenses/tinyxml2.LICENSE.txt,
   licenses/tinyobjloader.LICENSE, licenses/libccd.BSD-LICENSE,
-  licenses/miniz.LICENSE
-                                 Licence texts of libraries inside mujoco.wasm,
-                                 copied verbatim from the upstream commits
+  licenses/miniz.LICENSE, licenses/lodepng.LICENSE,
+  licenses/emscripten.LICENSE, licenses/musl.COPYRIGHT,
+  licenses/llvm-libcxx.LICENSE.txt
+                                 Licence texts of software inside mujoco.wasm,
+                                 copied verbatim from the upstream versions
                                  named in section 3.
 
 1. Five Demos
@@ -84,18 +85,28 @@ Files in this build
    - lodepng, commit 7b2893e35891c0c85bee5595caafaf3c2044b409
      https://github.com/lvandeve/lodepng
      Copyright (c) 2005-2018 Lode Vandevenne.
-     Licence: zlib. [MISSING] licence text.
+     Licence: zlib, licenses/lodepng.LICENSE.
 
    mujoco.wasm and its JavaScript glue also contain runtime code of the
    compiler, Emscripten (version 4.0.10 according to MuJoCo's repository;
    https://github.com/emscripten-core/emscripten):
 
-   - Emscripten itself: MIT or University of Illinois/NCSA. [MISSING]
-     licence text.
-   - musl, the C library: MIT, with parts under other permissive terms that
-     its COPYRIGHT file lists. [MISSING] licence text.
-   - libc++, libc++abi and other LLVM runtime libraries: Apache-2.0 with
-     LLVM Exceptions. [MISSING] licence text.
+   - Emscripten itself. Copyright (c) 2010-2014 Emscripten authors.
+     Licence: MIT or University of Illinois/NCSA, licenses/emscripten.LICENSE.
+     That file also holds the MIT notice for the parts taken from Node.js.
+   - musl, the C library. Copyright © 2005-2020 Rich Felker, et al.
+     Licence: MIT, with parts by other holders under other permissive terms.
+     licenses/musl.COPYRIGHT (system/lib/libc/musl/COPYRIGHT) lists them.
+   - dlmalloc 2.8.6, the memory allocator, by Doug Lea
+     (system/lib/dlmalloc.c). Released to the public domain (CC0 1.0)
+     according to its source file, so no licence text is needed.
+   - libc++, libc++abi and other LLVM runtime libraries.
+     Licence: Apache-2.0 with LLVM Exceptions; older parts University of
+     Illinois/NCSA or MIT. licenses/llvm-libcxx.LICENSE.txt is libc++'s copy
+     (system/lib/libcxx/LICENSE.TXT). The copies for libc++abi and
+     compiler-rt differ only in the library name and, for compiler-rt, one
+     copyright line: "Copyright (c) 2009-2015 by the contributors listed in
+     CREDITS.TXT".
 
 4. three.js 0.188.0 (bundled into the main JS bundle)
    Upstream: https://github.com/mrdoob/three.js

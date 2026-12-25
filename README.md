@@ -22,7 +22,7 @@ The lesson it is designed to teach: a robot that copies a few perfect examples w
 | `selfcheck.html`, `src/web/selfcheck/` | The browser self-check page (spike task 4). In the browser that opens it, it recomputes 32 golden values in a Web Worker and measures load, frame rate, training and rollout times, then offers the report as JSON. |
 | `index.html`, `vite.config.ts` | The prototype's page shell (control strip, canvas, divergence report) and the Vite build of both pages, with a relative base so `dist/` works from any sub-path. |
 | `tsconfig.web.json`, `tsconfig.e2e.json` | Give `src/web/` DOM and WebWorker types, and `e2e/` DOM and Node types, without giving DOM types to `src/core` or `src/sim`. |
-| `licenses/` | Licence texts of libraries inside `mujoco.wasm`, byte-identical to upstream. The build ships them. |
+| `licenses/` | Licence texts of the software inside `mujoco.wasm`, byte-identical to upstream. The build ships them. |
 | `public/` | `NOTICE`, copied into the build, listing the third-party software in the web build and where each licence text is. |
 | `assets/scenes/so101_prototype_web.xml` | The prototype scene: the web model, table and 3 cm block (moved to (0.21, 0)), plus a visual-only target marker and a `home` keyframe. |
 | `scripts/divergence.ts`, `scripts/route-shapes.ts` | The `npm run divergence` CLI, which validates an exported demo file and prints its route-divergence report, and `npm run route-shapes`, which replays each demo and reports how its approach and carry paths bend. |
@@ -229,4 +229,4 @@ Apache 2.0. See [LICENSE](LICENSE).
 
 The SO-101 model in `assets/so101/` comes from MuJoCo Menagerie. It is Apache-2.0 and keeps its own license in [assets/so101/LICENSE](assets/so101/LICENSE). `assets/so101_web/` is a modified derivative of it, also under Apache-2.0, with its own copy of the license and a [SOURCE.md](assets/so101_web/SOURCE.md) that states which files were changed and how. `@mujoco/mujoco` is also Apache-2.0. Its npm package ships no LICENSE file, and `mujoco.wasm` bundles third-party libraries (Qhull, tinyxml2, tinyobjloader, libccd, miniz, MarchingCubeCpp, lodepng and the Emscripten runtime), so a browser bundle must include the Apache-2.0 text and their notices.
 
-The prototype build (`npm run build`) ships the repo `LICENSE`, `assets/so101_web/LICENSE` and `SOURCE.md`, the MIT licences of three.js and Vite, five texts from [`licenses/`](licenses/) and a `NOTICE` (from `public/NOTICE`). The NOTICE marks four texts as [MISSING]: lodepng, Emscripten, musl and the LLVM runtime libraries. They must be added before any public deploy.
+The prototype build (`npm run build`) ships the repo `LICENSE`, `assets/so101_web/LICENSE` and `SOURCE.md`, the MIT licences of three.js and Vite, the nine texts in [`licenses/`](licenses/) and a [`NOTICE`](public/NOTICE), which lists the third-party software in the build.

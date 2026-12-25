@@ -317,13 +317,13 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 **Licensing.** `dist/` ships:
 - the repo's Apache-2.0 `LICENSE`;
 - `assets/so101_web/LICENSE` and `SOURCE.md`;
-- `licenses/three.LICENSE`, `licenses/vite.LICENSE.md` and, since 2026-12-24, five texts for libraries inside `mujoco.wasm`;
+- `licenses/three.LICENSE`, `licenses/vite.LICENSE.md` and, since 2026-12-24, nine texts for software inside `mujoco.wasm`;
 - a `NOTICE` for `@mujoco/mujoco` and the libraries bundled in `mujoco.wasm`.
 
 **Update 2026-12-24.** The library list in `NOTICE` now comes from MuJoCo 4.2.0's own build files. That added miniz, MarchingCubeCpp and the Emscripten runtime.
-- **Added:** the texts for Qhull, tinyxml2, tinyobjloader, libccd and miniz are in [`licenses/`](../../licenses/), at the commits MuJoCo pins. [licences.test.ts](../../test/web/licences.test.ts) checks that they stay byte-identical and are shipped.
-- **Not needed:** MuJoCo 4.2.0 has no NOTICE file, and MarchingCubeCpp is public domain by its README.
-- **Still missing, before any public deploy:** the texts for lodepng, Emscripten, musl and the LLVM runtime libraries. `NOTICE` marks them `[MISSING]`.
+- **Added:** the texts for Qhull, tinyxml2, tinyobjloader, libccd, miniz, lodepng, Emscripten, musl and libc++ are in [`licenses/`](../../licenses/), from the versions MuJoCo uses. [licences.test.ts](../../test/web/licences.test.ts) checks that they stay byte-identical and are shipped.
+- **Not needed:** MuJoCo 4.2.0 has no NOTICE file, MarchingCubeCpp is public domain by its README, and dlmalloc, Emscripten's memory allocator, is public domain by its source file.
+- **Complete:** every component that `NOTICE` lists now has its licence text in the build, except MarchingCubeCpp and dlmalloc, which are used as public domain.
 
 ## Not measured and needs a human
 
