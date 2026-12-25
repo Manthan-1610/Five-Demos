@@ -195,17 +195,17 @@ afterAll(() => {
 
 describe("train:demos on valid files", () => {
   it.each([
-    ["one file", [SAMPLE_SAME], DEFAULT_TRAIN_CONFIG.seed],
-    ["two files", [SAMPLE_3L2R, SAMPLE_SAME], DEFAULT_TRAIN_CONFIG.seed],
+    ["one file", [SAMPLE_SAME], DEFAULT_TRAIN_CONFIG.seed, 800],
+    ["two files", [SAMPLE_3L2R, SAMPLE_SAME], DEFAULT_TRAIN_CONFIG.seed, 286],
     // Allowed on purpose: only a repeat across files is refused.
-    ["equal demos inside one file", ["twice-inside.json"], DEFAULT_TRAIN_CONFIG.seed],
-    ["seed", [SAMPLE_SAME], SEED],
-    ["npm", [SAMPLE_SAME], SEED],
-  ] as const)("%s: exit 0, empty stderr, one JSON document equal to trainOnDemos in this process", (name, files, seed) => {
+    ["equal demos inside one file", ["twice-inside.json"], DEFAULT_TRAIN_CONFIG.seed, 4000],
+    ["seed", [SAMPLE_SAME], SEED, 800],
+    ["npm", [SAMPLE_SAME], SEED, 800],
+  ] as const)("%s: exit 0, empty stderr, one JSON document equal to trainOnDemos in this process", (name, files, seed, epochs) => {
     const r = get(name);
     expect(r.stderr).toBe("");
     expect(r.code).toBe(0);
-    const settings = { hidden: [64, 64], epochs: 100, batchSize: 64, learningRate: 0.002, seed };
+    const settings = { hidden: [64, 64], epochs, batchSize: 64, learningRate: 0.002, seed };
     const { counts, fit } = trainOnDemos(files.flatMap((f) => (isFileName(f) ? demosIn(FILES[f]) : sample(f))), "hover-auto", settings);
     // JSON.parse rejects anything after the first document.
     expect(JSON.parse(r.stdout)).toStrictEqual({ files: files.map(inTmp), scheme: "hover-auto", settings, counts, fit });

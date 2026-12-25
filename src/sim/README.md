@@ -304,7 +304,7 @@ Everything here is deterministic `src/sim` code (determinism lint applies: no cl
 | `rollout.ts` | The rules shared by recording, rollouts and the self-check: the success rule, the grasped rule, the state row, the policy-to-action rule, and the rollout loop `runRollout`. At run time it imports only `control.ts` and `demo.ts`. |
 | `session.ts` | `createPrototypeSession`: input path, fixed-timestep loop, recording, import/export. It ends a demo with the success rule from `rollout.ts`. |
 | `demo.ts` | State/action layout, demo file v1 (`serializeDemoFile`, `parseDemoFile`), `replayDemo`, `demosToDataset`, the normaliser floors `STATE_STD_FLOORS` and `ACTION_STD_FLOORS`; re-exports `MAX_DEMO_FILE_BYTES` from `prototypeApi.ts`. |
-| `training.ts` | The learning pipeline: `classifyDemos`, `cleanDemos`, `measureFit` and `trainOnDemos`. It uses the training loop of `src/core`. |
+| `training.ts` | The learning pipeline: `classifyDemos`, `cleanDemos`, `measureFit`, `demoTrainConfig` (the default settings) and `trainOnDemos`. It uses the training loop of `src/core`. |
 | `divergence.ts` | The route-divergence metric and its building blocks. |
 | `scriptedDemos.ts` | The seeded scripted-demo generator and the synthetic 5-demo sets. |
 
@@ -472,7 +472,7 @@ One row per 50 Hz tick = 4 physics steps. `states[k]` is observed just BEFORE `a
 
 ### Training on demos (`training.ts`)
 
-The learning pipeline: demos → clean samples → training on exactly those samples → a fit report. The self-check and `npm run bench` do not use it. Their training is a frozen speed and determinism reference on raw samples, padded to 2,500. The numbers in this section were measured on the four committed demo files, not by `bench:proto`.
+The learning pipeline: demos → clean samples → training on exactly those samples → a fit report. The self-check and `npm run bench` do not use it. Their training is a frozen speed and determinism reference on raw samples, padded to 2,500. The numbers in this section were measured on the four committed demo files, unless they are marked as repeated or made-up data, and not by `bench:proto`.
 
 **Cleaning.** `classifyDemos(demos, scheme)` gives every tick exactly one kind, decided in this order. It steps a fresh `VerticalMachine` through each demo's recorded actions.
 
@@ -498,18 +498,19 @@ automatic + idle + moving + closes + opens = total, and moving + closes + opens 
 
 `scheme` is a required argument: pass the one from the demo file. Both functions throw a RangeError that names the demo and tick if a recorded `gripper_closed` differs from what the scheme gives. `cleanDemos` also throws for an empty list and when no sample is left. Cleaning uses today's sequence constants, also for old demo files (D15 in [known issues](../../docs/known-issues.md#when-that-code-is-next-changed)).
 
-**Normaliser floors.** A column that hardly varies in the demos would be scaled up enormously when a rollout moves it. `cleanDemos` therefore sets a smallest standard deviation per column (`Dataset.inputFloors` and `targetFloors`, applied by `fitNormalizer`). With a floor above 0, the normaliser uses the larger of the measured value and the floor, also for a constant column. Without a floor, or with 0, a spread below 1e-6 becomes 1, as before. The values are `STATE_STD_FLOORS` and `ACTION_STD_FLOORS` in `demo.ts`. They were chosen from the geometry, not by trying which fits better.
+**Normaliser floors.** A column that hardly varies in the demos would be scaled up enormously when a rollout moves it. `cleanDemos` therefore sets a smallest standard deviation per column (`Dataset.inputFloors` and `targetFloors`, applied by `fitNormalizer`). With a floor above 0, the normaliser uses the larger of the measured value and the floor, also for a constant column. Without a floor, or with 0, a spread below 1e-6 becomes 1, as before. The values are `STATE_STD_FLOORS` and `ACTION_STD_FLOORS` in `demo.ts`. They were chosen from the geometry, except `ee_z`, which was chosen by the fit on the scripted demos.
 
 | Columns | Floor | Why |
 | --- | --- | --- |
-| hand, block and target positions | 0.010 m | After cleaning, `ee_z` spreads only 0.2 to 0.8 mm. On the recorded ticks where the policy would be in control, it is up to 3.1 mm from its mean. Without a floor that is up to 4.0 to 6.4 units, depending on the file; with this one it is at most 0.3. The full 34 mm descent would be 3.4 units, but in hover-auto it happens only while the scene ignores the policy. |
+| `ee_z` | 0.001 m | After cleaning, it spreads only 0.2 to 0.8 mm. On the recorded ticks where the policy would be in control, it is up to 3.1 mm from its mean. Without a floor that is up to 4.0 to 6.4 units, depending on the file; with this one it is at most 3.1. It was 0.010 m until 2026-12-25, which hid the height from the network and made gripper changes hard to learn. The full 34 mm descent is 34 units, but in hover-auto it happens only while the scene ignores the policy. A dip of the hand during fast motion (E26) is not covered by that. |
+| other hand, block and target positions | 0.010 m | The hand and block columns spread at least 12.7 mm, so the floor does not touch them. It is there for the target, which is constant today. |
 | `gripper_closed` | 0.25 | A rarely seen jaw state is at most 4 units away. |
 | `dx`, `dy` | 0.0005 m (10% of `MAX_EE_STEP`) | If all demos move along one axis, the other output is constant. It would be scaled by 1 metre, and a tiny network error would become a large move. |
 | gripper command | 0 | A binary output is never normalised. |
 
-In all four files the floors change `ee_z`, `target_x` and `target_y`, and no action column. The trade-off is the target. It is constant today, so moving it by 3 cm later is 3 units, instead of 0.03 without a floor, on an input the network never learned from. The `ee_z` floor also makes the gripper changes harder to learn; see E30 in [known issues](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
+In all four files the floors change `ee_z`, `target_x` and `target_y`, and no action column. The trade-off is the target. It is constant today, so moving it by 3 cm later is 3 units, instead of 0.03 without a floor, on an input the network never learned from. The tests behind the `ee_z` floor and its risk are in E30 in [known issues](../../docs/known-issues.md#e30-the-policy-still-misses-some-gripper-changes-on-cleaned-demos-medium).
 
-**Training.** `trainOnDemos(demos, scheme, config = DEFAULT_TRAIN_CONFIG, onEpoch?)` runs the whole pipeline and returns `{ policy, counts, fit, epochLoss }`. If `onEpoch` returns `false`, training stops there and the policy so far is reported. Example, run from the repo root:
+**Training.** `trainOnDemos(demos, scheme, config?, onEpoch?)` runs the whole pipeline and returns `{ policy, counts, fit, epochLoss }`. Without a config it uses `demoTrainConfig(counts.kept)`; a given config is used as it is. If `onEpoch` returns `false`, training stops there and the policy so far is reported. Example, run from the repo root:
 
 ```ts
 import { readFileSync } from "node:fs";
@@ -518,10 +519,10 @@ import { parseDemoFile, trainOnDemos } from "./src/sim/index.js";
 const file = parseDemoFile(readFileSync("bench/prototype/sample-same.demos.json", "utf8"));
 if (!file.ok) throw new Error(file.error);
 const { counts, fit } = trainOnDemos(file.demos, file.scheme);
-console.log(counts.kept, fit.gripper.changes); // 287 { count: 10, wrong: 10, wrongShare: 1 }
+console.log(counts.kept, fit.gripper.changes); // 287 { count: 10, wrong: 0, wrongShare: 0 }
 ```
 
-The default settings (`src/core/train.ts`) are hidden layers [64, 64], 100 epochs, batch size 64, learning rate 0.002 and seed 1. Training makes ceil(samples / batch size) × epochs weight updates: 500 for the 287 samples of `sample-same`, 900 for `sample-3left2right` and 1,400 for both together (838). The settings were measured on 2,500 raw samples, where that is 4,000 updates, and were not tuned for cleaned demos. Training time has no limit (D17 in [known issues](../../docs/known-issues.md#when-that-code-is-next-changed)).
+`demoTrainConfig(samples, seed = 1)` gives the default settings: hidden layers [64, 64], batch size 64, learning rate 0.002 (from `DEFAULT_TRAIN_CONFIG` in `src/core/train.ts`) and the smallest number of epochs that makes at least `DEMO_TRAIN_UPDATES` = 4,000 weight updates. One epoch makes ceil(samples / 64) updates, so that is 800 epochs for the 287 samples of `sample-same`, 445 for `sample-3left2right` (551) and 286 for both together (838). This also keeps the time about the same: in Node on the i7-11800H laptop, 3.2 to 3.4 s for 287 or 838 samples and 3.9 to 4.2 s for 32,682 (the sample demos repeated). The budget is 5 s. Epochs are rounded up, so some sizes get more updates. One demo file holds at most 60,000 ticks (20 demos of 3,000); the slowest size within that, 51,136 samples (4,794 updates), took 4.8 to 5.1 s with made-up data. None of this has been timed in a browser. Several files together have no limit: from 128,001 samples the number of updates can reach almost 8,000, and above 256,000 the time grows with the samples.
 
 **Fit report.** `measureFit(dataset, isChange, act)` compares a policy with the samples. `trainOnDemos` returns it as `fit`, measured on the training samples.
 
@@ -531,7 +532,7 @@ The default settings (`src/core/train.ts`) are hidden layers [64, 64], 100 epoch
 - The change marks must come from the classification. Neighbouring rows cannot show them, because rows are dropped and demos follow each other.
 - It throws if the dataset does not have 9 inputs and 3 outputs, or if a policy output is not finite.
 
-**Result so far.** With the default settings, the policy still misses most gripper changes. Over 15 runs on the scripted sample files (seeds 1 to 5), it is wrong at 168 of 200: 42 of 50 for `sample-same`, 50 of 50 for `sample-3left2right` and 76 of 100 for both together. The overall gripper error is only 1.4% to 3.5% per run. The default training stops too early, and the `ee_z` floor slows learning: without it, 61 of 200 were wrong. With the floor and about 8,000 updates instead of 500, all five seeds get every change of `sample-same` right, but that takes longer than the 5 s budget. The settings are unchanged. No rollout of these policies was run, so this says nothing about the task itself, and no policy was trained on the founder's files. The 15 default runs and a summary of the other tests are in [E30](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
+**Result so far.** Over 15 runs with the default settings on the scripted sample files (seeds 1 to 5), the policy is wrong at 28 of 200 gripper changes: 0 of 50 for `sample-same`, 9 of 50 for `sample-3left2right` and 19 of 100 for both together, `sample-same` first (9 of 100 in the other order). With the settings used until 2026-12-25 (100 epochs, 10 mm `ee_z` floor) it was 168 of 200. Every run that includes `sample-3left2right` still has misses. No rollout of these policies was run, so this says nothing about the task itself, and no policy was trained on the founder's files. The runs and the tests behind the settings are in [E30](../../docs/known-issues.md#e30-the-policy-still-misses-some-gripper-changes-on-cleaned-demos-medium).
 
 ### Session (`createPrototypeSession(scene)`)
 

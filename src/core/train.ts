@@ -39,8 +39,8 @@ export interface TrainConfig {
 /**
  * Default training settings. Training makes ceil(samples / batchSize) x epochs
  * weight updates. The settings were measured on about 2,500 raw samples, where
- * 100 epochs are 4,000 updates. They were not tuned for cleaned demos
- * (src/sim/training.ts), which have fewer samples and so get far fewer updates.
+ * 100 epochs are 4,000 updates. Fewer samples get fewer updates, so training on
+ * demos sets its own number of epochs (demoTrainConfig in src/sim/training.ts).
  */
 export const DEFAULT_TRAIN_CONFIG: Readonly<TrainConfig> = {
   hidden: [64, 64],

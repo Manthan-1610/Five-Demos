@@ -8,8 +8,10 @@
  * Reads demo files exported by the prototype, validates them with the same
  * parser the browser uses (parseDemoFile), and runs trainOnDemos on all their
  * demos together, in the order given. Every setting except the seed comes from
- * DEFAULT_TRAIN_CONFIG. Seeds repeat every 2^32, so 4294967297 trains the same
- * policy as 1. Prints one JSON document on stdout; exit 0.
+ * demoTrainConfig: about 4,000 weight updates, so the number of epochs depends
+ * on the samples left after cleaning. Seeds repeat every 2^32, so 4294967297
+ * trains the same policy as 1. Prints one JSON document on stdout, with the
+ * settings that were used; exit 0.
  *
  * The fit is measured on the training samples. It is not a test of whether the
  * policy completes the task.
@@ -21,7 +23,15 @@
  */
 import { readFileSync, statSync } from "node:fs";
 import { DEFAULT_TRAIN_CONFIG } from "../src/core/train.js";
-import { MAX_DEMO_FILE_BYTES, classifyDemos, parseDemoFile, trainOnDemos, type ParsedDemoFile } from "../src/sim/index.js";
+import {
+  MAX_DEMO_FILE_BYTES,
+  classifyDemos,
+  cleanDemos,
+  demoTrainConfig,
+  parseDemoFile,
+  trainOnDemos,
+  type ParsedDemoFile,
+} from "../src/sim/index.js";
 
 const USAGE = "usage: npm run train:demos -- <demos.json> [<demos.json> ...] [--seed <integer>]";
 
@@ -99,8 +109,9 @@ function main(): void {
   const other = parsed.findIndex((p) => p.scheme !== scheme);
   if (other >= 0) die(`the files use different schemes: ${files[0]} "${scheme}", ${files[other]} "${parsed[other]!.scheme}"`);
   refuseRepeatedDemos(files, parsed);
-  const settings = { ...DEFAULT_TRAIN_CONFIG, seed };
-  const { counts, fit } = trainOnDemos(parsed.flatMap((p) => p.demos), scheme, settings);
+  const demos = parsed.flatMap((p) => p.demos);
+  const settings = demoTrainConfig(cleanDemos(demos, scheme).counts.kept, seed);
+  const { counts, fit } = trainOnDemos(demos, scheme, settings);
   process.stdout.write(JSON.stringify({ files, scheme, settings, counts, fit }, null, 2) + "\n");
 }
 

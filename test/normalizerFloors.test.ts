@@ -151,14 +151,14 @@ describe("invalid floors", () => {
 
 describe("floors of the demo layout", () => {
   it("are pinned, one per column", () => {
-    expect(STATE_STD_FLOORS).toStrictEqual([0.01, 0.01, 0.01, 0.25, 0.01, 0.01, 0.01, 0.01, 0.01]);
+    expect(STATE_STD_FLOORS).toStrictEqual([0.01, 0.01, 0.001, 0.25, 0.01, 0.01, 0.01, 0.01, 0.01]);
     expect(ACTION_STD_FLOORS).toStrictEqual([0.0005, 0.0005, 0]);
     expect(STATE_STD_FLOORS.length).toBe(STATE_SIZE);
     expect(ACTION_STD_FLOORS.length).toBe(ACTION_SIZE);
   });
 
   // Scripted sample files only: nothing here may fit a policy to a person's recording.
-  it.each(["sample-same", "sample-3left2right"])("%s, cleaned: only ee_z, target_x and target_y are raised, to 10 mm", (name) => {
+  it.each(["sample-same", "sample-3left2right"])("%s, cleaned: only ee_z (to 1 mm), target_x and target_y (to 10 mm) are raised", (name) => {
     const parsed = parseDemoFile(readFileSync(new URL(`../bench/prototype/${name}.demos.json`, import.meta.url), "utf8"));
     if (!parsed.ok) throw new Error(parsed.error);
     const { dataset: clean } = cleanDemos(parsed.demos, parsed.scheme);
@@ -166,7 +166,7 @@ describe("floors of the demo layout", () => {
     const without = untrained({ ...clean, inputFloors: zeros(STATE_SIZE), targetFloors: zeros(ACTION_SIZE) });
     const changed = STATE_LAYOUT.filter((_, k) => withFloors.input.std[k] !== without.input.std[k]);
     expect(changed).toStrictEqual(["ee_z", "target_x", "target_y"]);
-    for (const column of changed) expect(withFloors.input.std[STATE_LAYOUT.indexOf(column)]).toBe(0.01);
+    expect(changed.map((column) => withFloors.input.std[STATE_LAYOUT.indexOf(column)])).toStrictEqual([0.001, 0.01, 0.01]);
     expect(ACTION_LAYOUT.filter((_, k) => withFloors.output.std[k] !== without.output.std[k])).toStrictEqual([]);
   });
 });

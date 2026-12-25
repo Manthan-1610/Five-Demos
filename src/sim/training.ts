@@ -244,17 +244,39 @@ export interface DemoTrainResult {
 }
 
 /**
- * Cleans the demos, trains on exactly the kept samples and reports the fit. If
- * onEpoch returns false, training stops there and the policy so far is reported.
+ * Weight updates that training on demos aims for. A fixed number of epochs
+ * would train a small set of demos far less than a large one. Chosen by the fit
+ * on the scripted demos and the 5 s training budget, timed in Node only (E30 in
+ * docs/known-issues.md).
+ */
+export const DEMO_TRAIN_UPDATES = 4000;
+
+/**
+ * The default settings for training on `samples` cleaned samples:
+ * DEFAULT_TRAIN_CONFIG with the smallest number of epochs that makes at least
+ * DEMO_TRAIN_UPDATES weight updates. Throws a RangeError unless samples is a
+ * positive integer.
+ */
+export function demoTrainConfig(samples: number, seed: number = DEFAULT_TRAIN_CONFIG.seed): TrainConfig {
+  if (!Number.isSafeInteger(samples) || samples < 1) throw new RangeError(`demoTrainConfig: samples must be a positive integer, got ${samples}`);
+  const updatesPerEpoch = Math.ceil(samples / DEFAULT_TRAIN_CONFIG.batchSize);
+  return { ...DEFAULT_TRAIN_CONFIG, epochs: Math.ceil(DEMO_TRAIN_UPDATES / updatesPerEpoch), seed };
+}
+
+/**
+ * Cleans the demos, trains on exactly the kept samples and reports the fit.
+ * Without a config it uses demoTrainConfig for the number of kept samples; a
+ * given config is used as it is. If onEpoch returns false, training stops there
+ * and the policy so far is reported.
  */
 export function trainOnDemos(
   demos: readonly RecordedDemo[],
   scheme: VerticalScheme,
-  config: TrainConfig = DEFAULT_TRAIN_CONFIG,
+  config?: TrainConfig,
   onEpoch?: EpochCallback,
 ): DemoTrainResult {
   const { dataset, counts, isChange } = cleanDemos(demos, scheme);
-  const { policy: data, epochLoss } = trainPolicy(dataset, config, onEpoch);
+  const { policy: data, epochLoss } = trainPolicy(dataset, config ?? demoTrainConfig(counts.kept), onEpoch);
   const policy = new Policy(data);
   const fit = measureFit(dataset, isChange, (state, out) => policy.act(state, out));
   return { policy: data, counts, fit, epochLoss };

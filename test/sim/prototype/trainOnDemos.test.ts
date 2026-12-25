@@ -3,10 +3,12 @@ import { Policy, policyHash, type PolicyData } from "../../../src/core/policy.js
 import { DEFAULT_TRAIN_CONFIG, Trainer, trainPolicy, type TrainConfig } from "../../../src/core/train.js";
 import {
   BLOCK_START_XY,
+  DEMO_TRAIN_UPDATES,
   HOME_EE,
   STATE_STD_FLOORS,
   TARGET_XY,
   cleanDemos,
+  demoTrainConfig,
   measureFit,
   parseDemoFile,
   trainOnDemos,
@@ -52,15 +54,45 @@ function fitOf(demos: readonly RecordedDemo[], policy: PolicyData): FitReport {
   return measureFit(dataset, isChange, (state, out) => p.act(state, out));
 }
 
+describe("demoTrainConfig", () => {
+  it("aims for 4,000 weight updates", () => {
+    expect(DEMO_TRAIN_UPDATES).toBe(4000);
+  });
+
+  it.each([
+    [1, 4000],
+    [64, 4000],
+    [65, 2000],
+    [287, 800], // sample-same
+    [551, 445], // sample-3left2right
+    [838, 286], // both
+    [2_500, 100], // the size DEFAULT_TRAIN_CONFIG was measured on
+    [255_936, 2], // 3,999 updates per epoch: one epoch is not enough
+    [256_000, 1],
+    [10_000_000, 1], // never 0 epochs
+  ])("%d samples: %d epochs, all else from the default settings", (samples, epochs) => {
+    expect(demoTrainConfig(samples)).toStrictEqual({ ...DEFAULT_TRAIN_CONFIG, epochs });
+    expect(demoTrainConfig(samples, -7)).toStrictEqual({ ...DEFAULT_TRAIN_CONFIG, epochs, seed: -7 });
+    const perEpoch = Math.ceil(samples / DEFAULT_TRAIN_CONFIG.batchSize);
+    expect(epochs * perEpoch).toBeGreaterThanOrEqual(DEMO_TRAIN_UPDATES);
+    expect((epochs - 1) * perEpoch).toBeLessThan(DEMO_TRAIN_UPDATES);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])("refuses %d samples", (samples) => {
+    expect(() => demoTrainConfig(samples)).toThrow(RangeError);
+  });
+});
+
 describe("trainOnDemos", () => {
-  it("is deterministic and uses the default settings when none are given", () => {
+  it("is deterministic and uses demoTrainConfig for the kept samples when no settings are given", () => {
     const a = trainOnDemos(SAME, "hover-auto");
-    const b = trainOnDemos(SAME, "hover-auto", { ...DEFAULT_TRAIN_CONFIG });
-    // Recorded in Node 22 (V8) on 2026-12-24.
-    expect(policyHash(a.policy)).toBe("5d0bfcfa4e2627f4");
+    const b = trainOnDemos(SAME, "hover-auto", demoTrainConfig(287));
+    // Recorded in Node 22 (V8) on 2026-12-25, when the ee_z floor went from
+    // 10 mm to 1 mm and the training from 100 epochs to about 4,000 updates.
+    expect(policyHash(a.policy)).toBe("78ce97b20b0b218c");
     expect(policyHash(b.policy)).toBe(policyHash(a.policy));
     expect(b).toStrictEqual(a);
-    expect(a.epochLoss.length).toBe(100);
+    expect(a.epochLoss.length).toBe(800);
     expect(a.counts.kept).toBe(287);
     expect(a.fit.gripper.closes.count).toBe(a.counts.closes);
     expect(a.fit.gripper.opens.count).toBe(a.counts.opens);

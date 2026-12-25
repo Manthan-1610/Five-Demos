@@ -55,23 +55,26 @@ export const GRIPPER_ACTION_INDEX = 2;
 /**
  * Smallest standard deviation the input normalizer may use, per state column
  * (Dataset.inputFloors). A column that hardly varies in the demos would
- * otherwise be scaled up enormously when a rollout moves it. Chosen from the
- * geometry, not by trying which values fit better.
+ * otherwise be scaled up enormously when a rollout moves it.
  *
- * Positions: 10 mm. On the four committed files, cleaned, ee_z spreads only
- * 0.2 to 0.8 mm, but on ticks where the policy would be in control it is up to
- * 3.1 mm from its mean: up to 6.4 units without a floor, at most 0.3 with this
- * one. The full 34 mm descent (HOVER_Z to GRASP_Z) would be 3.4 units, but in
- * hover-auto the scene ignores the policy during it. The other hand and block columns
- * spread at least 12.7 mm, so the floor does not touch them. The trade-off is
- * the target, which is constant today: moving it by 3 cm later becomes 3 units
- * on an input the network never learned from. The ee_z floor also makes gripper
- * changes harder to learn (E30 in docs/known-issues.md).
+ * ee_z: 1 mm. On the four committed files, cleaned, it spreads only 0.2 to
+ * 0.8 mm, but on ticks where the policy would be in control it is up to 3.1 mm
+ * from its mean: up to 6.4 units without a floor, 3.1 with this one. It was
+ * 10 mm until 2026-12-25, which hid the height from the network and made
+ * gripper changes hard to learn; 1 mm was chosen by the fit on the scripted
+ * demos, not by rollouts (E30 in docs/known-issues.md). The price: the 34 mm
+ * descent (HOVER_Z to GRASP_Z) is 34 units. In hover-auto the scene ignores the
+ * policy during it, but not during a dip of the hand while it moves (E26).
+ *
+ * Other positions: 10 mm, chosen from the geometry. The other hand and block
+ * columns spread at least 12.7 mm, so the floor does not touch them. The
+ * trade-off is the target, which is constant today: moving it by 3 cm later
+ * becomes 3 units on an input the network never learned from.
  *
  * gripper_closed: 0.25, so a rarely seen jaw state is at most 4 units away. At
  * normal shares the spread is about 0.5 and the floor does nothing.
  */
-export const STATE_STD_FLOORS: readonly number[] = Object.freeze([0.01, 0.01, 0.01, 0.25, 0.01, 0.01, 0.01, 0.01, 0.01]);
+export const STATE_STD_FLOORS: readonly number[] = Object.freeze([0.01, 0.01, 0.001, 0.25, 0.01, 0.01, 0.01, 0.01, 0.01]);
 
 /**
  * The same per action column (Dataset.targetFloors). dx and dy: 0.5 mm, 10% of
