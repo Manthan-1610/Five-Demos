@@ -507,7 +507,7 @@ automatic + idle + moving + closes + opens = total, and moving + closes + opens 
 | `dx`, `dy` | 0.0005 m (10% of `MAX_EE_STEP`) | If all demos move along one axis, the other output is constant. It would be scaled by 1 metre, and a tiny network error would become a large move. |
 | gripper command | 0 | A binary output is never normalised. |
 
-In all four files the floors change `ee_z`, `target_x` and `target_y`, and no action column. The trade-off is the target. It is constant today, so moving it by 3 cm later is 3 units, instead of 0.03 without a floor, on an input the network never learned from.
+In all four files the floors change `ee_z`, `target_x` and `target_y`, and no action column. The trade-off is the target. It is constant today, so moving it by 3 cm later is 3 units, instead of 0.03 without a floor, on an input the network never learned from. The `ee_z` floor also makes the gripper changes harder to learn; see E30 in [known issues](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
 
 **Training.** `trainOnDemos(demos, scheme, config = DEFAULT_TRAIN_CONFIG, onEpoch?)` runs the whole pipeline and returns `{ policy, counts, fit, epochLoss }`. If `onEpoch` returns `false`, training stops there and the policy so far is reported. Example, run from the repo root:
 
@@ -531,7 +531,7 @@ The default settings (`src/core/train.ts`) are hidden layers [64, 64], 100 epoch
 - The change marks must come from the classification. Neighbouring rows cannot show them, because rows are dropped and demos follow each other.
 - It throws if the dataset does not have 9 inputs and 3 outputs, or if a policy output is not finite.
 
-**Result so far.** The policy still misses most gripper changes. Over 15 runs on the scripted sample files (seeds 1 to 5), it is wrong at 168 of 200: 42 of 50 for `sample-same`, 50 of 50 for `sample-3left2right` and 76 of 100 for both together. The overall gripper error is only 1.4% to 3.5% per run. The cause has not been investigated and nothing was tuned. No rollout of these policies was run, so this says nothing about the task itself, and no policy was trained on the founder's files. All runs are in [E30](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
+**Result so far.** With the default settings, the policy still misses most gripper changes. Over 15 runs on the scripted sample files (seeds 1 to 5), it is wrong at 168 of 200: 42 of 50 for `sample-same`, 50 of 50 for `sample-3left2right` and 76 of 100 for both together. The overall gripper error is only 1.4% to 3.5% per run. The default training stops too early, and the `ee_z` floor slows learning: without it, 61 of 200 were wrong. With the floor and about 8,000 updates instead of 500, all five seeds get every change of `sample-same` right, but that takes longer than the 5 s budget. The settings are unchanged. No rollout of these policies was run, so this says nothing about the task itself, and no policy was trained on the founder's files. The 15 default runs and a summary of the other tests are in [E30](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
 
 ### Session (`createPrototypeSession(scene)`)
 

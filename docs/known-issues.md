@@ -89,11 +89,39 @@ Each run on its own. The motion error is a fraction of the largest step, 5 mm.
 
 - **Limits of this evidence:**
   - The fit is measured on the training samples. No policy from these runs has been run on the task, so this says nothing about task success.
-  - The cause was not investigated. The settings were measured on about 2,500 raw samples, where 100 epochs are 4,000 weight updates. Whether the lower number of updates matters was not tested.
+  - These runs used the default 100 epochs, which are only 500 to 1,400 weight updates here. The settings were measured on about 2,500 raw samples, where 100 epochs are 4,000 updates. Longer training was tested afterwards; see below.
   - Nothing was trained on the founder's two files. With the same settings they would get 1,500 updates (902 samples) and 600 (353), by the formula ceil(samples / 64) x 100.
   - The cleaned data has no "stand still" samples, so the policy never learns to hold its position, for example after a release. How it behaves there is untested.
   - The frozen self-check training, on 2,500 raw, padded samples with seed 11, is also wrong at every gripper change (22 of 22) and at 0 of the other 2,478 samples. Do not compare the two directly: the seed, the number of samples and the number of updates all differ.
-- **Fix:** open. Nothing was tuned. The possible next steps are listed in the design doc and belong to the later week-2 learning work.
+- **Longer training helps (tested 2026-12-25).** Only the number of epochs was changed; all other settings, seeds 1 to 5 and the cleaning stayed the same. Gripper changes wrong, 5 seeds together:
+
+| Training set | Default (100 epochs) | About 4,000 updates | About 8,000 | About 16,000 | Seeds with every change right at 8,000 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| first demo of `sample-same` (53 samples) | 10 of 10 | 0 of 10 | 0 of 10 | 0 of 10 | 5 of 5 |
+| `sample-same` | 42 of 50 | 3 of 50 | 0 of 50 | 0 of 50 | 5 of 5 |
+| `sample-3left2right` | 50 of 50 | 22 of 50 | 10 of 50 | 4 of 50 | 0 of 5 |
+| both files | 76 of 100 | 33 of 100 | 13 of 100 | 12 of 100 | 0 of 5 |
+
+  - With one demo, 1,000 updates were already enough in all 5 seeds. So the network can learn a gripper change with this loss and this cleaning.
+  - The cleaning is needed too. The same 10 demos uncleaned, without padding and without normalizer floors, were wrong at all 20 changes in all 5 seeds, at 4,000, 8,000 and 16,000 updates. Adding the floors (seeds 1 to 3) did not change this.
+  - Demos with mixed routes are harder. In `sample-3left2right` no seed got every change right at 8,000 updates, and 2 of 5 did at 16,000. The counts for both files change by several from one epoch to the next, so small differences in the table mean little.
+  - It is not only memory of the training samples. Trained on four demos of `sample-same` for about 8,000 updates, the policy was right at 25 of 30 changes of the demo left out (3 seeds). In all 5 misses it gave no close or open command up to and including that change. The five demos are scripted and much alike, so this is a mild test. In 11 of the 25 the command came 0.4 to 5.0 mm too early. The motion error on the left-out demo rose from 0.19 at 100 epochs to 0.25 at 2,000 (5 seeds).
+  - The cost is time. In Node on the i7-11800H laptop, 1,600 epochs on `sample-same` (8,000 updates) took 6.3 to 6.6 s, over the 5 s budget. 800 epochs (4,000 updates) took 3.0 to 3.3 s.
+- **The 10 mm normalizer floor on `ee_z` is a large part of the cause (tested 2026-12-25).** After cleaning, `ee_z` spreads only 0.2 to 0.8 mm, so the floor shrinks it to under 0.1 units and the network hardly sees it. Changing only that floor, with the default 100 epochs, gave these wrong gripper changes (5 seeds together):
+
+| `ee_z` floor | `sample-same` | `sample-3left2right` | both files | All |
+| --- | ---: | ---: | ---: | ---: |
+| 10 mm (today) | 42 of 50 | 50 of 50 | 76 of 100 | 168 of 200 |
+| 3 mm | 32 of 50 | 50 of 50 | 64 of 100 | 146 of 200 |
+| 1 mm | 11 of 50 | 46 of 50 | 36 of 100 | 93 of 200 |
+| none | 0 of 50 | 37 of 50 | 24 of 100 | 61 of 200 |
+
+  - Removing every floor gave the same result as removing this one. Without floors, about 8,000 updates left 0 of 50, 2 of 50 and 6 of 100 wrong.
+  - Do not just remove it. The floor protects rollouts, where the height can leave the narrow range of the demos (up to 6.4 units without a floor on the recorded ticks). No rollout was run, so its effect there is unknown.
+  - The small height differences may be a cue that the arm has settled before a scripted click. Whether a person's clicks have the same cue is not known.
+- **A higher learning rate also helps.** With the floors, 100 epochs and 0.01 instead of 0.002, 14 of 50 were wrong on `sample-same` and 29 of 100 on both files.
+- The scripts of these tests are not in the repo. No rollout was run and nothing was trained on the founder's files.
+- **Fix:** open; the settings are unchanged. The candidates are a smaller `ee_z` floor, longer training and a higher learning rate. The first and the last add no training time. Test each with rollouts before choosing. Other options are listed in the design doc.
 
 ### E33. The fit report shows 0 wrong when the data has no gripper change (low)
 - **Where:** `measureFit` in `src/sim/training.ts`, the `gripper` part of `FitReport`.

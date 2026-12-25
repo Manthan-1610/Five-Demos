@@ -65,7 +65,8 @@ export const GRIPPER_ACTION_INDEX = 2;
  * hover-auto the scene ignores the policy during it. The other hand and block columns
  * spread at least 12.7 mm, so the floor does not touch them. The trade-off is
  * the target, which is constant today: moving it by 3 cm later becomes 3 units
- * on an input the network never learned from.
+ * on an input the network never learned from. The ee_z floor also makes gripper
+ * changes harder to learn (E30 in docs/known-issues.md).
  *
  * gripper_closed: 0.25, so a rarely seen jaw state is at most 4 units away. At
  * normal shares the spread is about 0.5 and the floor does nothing.
