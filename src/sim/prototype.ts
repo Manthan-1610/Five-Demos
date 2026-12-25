@@ -26,6 +26,7 @@ import {
   MAX_EE_STEP,
   PLACE_Z,
   Z_STEP,
+  checkBlockStart,
   clampToReachRegion,
 } from "./control.js";
 import { CTRL_GRIPPER, CTRL_ROLL, IK_JOINTS, IkSolver, WRIST_ROLL_FIXED, clampFinite, type IkResult } from "./ik.js";
@@ -123,6 +124,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
   private readonly homeKey: number;
   private readonly site: number;
   private readonly blockBody: number;
+  private readonly blockQposAdr: number;
   private readonly blockQvelAdr: number;
   private readonly targetGeom: number;
   private readonly lo: Float64Array;
@@ -165,6 +167,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     this.blockBody = mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, PROTOTYPE_BLOCK_NAME);
     if (this.blockBody < 0) throw new Error(`loadPrototypeScene: the scene has no body named "${PROTOTYPE_BLOCK_NAME}".`);
     const blockJoint = (model.body_jntadr as Int32Array)[this.blockBody]!;
+    this.blockQposAdr = (model.jnt_qposadr as Int32Array)[blockJoint]!;
     this.blockQvelAdr = (model.jnt_dofadr as Int32Array)[blockJoint]!;
     this.targetGeom = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, TARGET_GEOM_NAME);
     if (this.targetGeom < 0) throw new Error(`loadPrototypeScene: the scene has no geom named "${TARGET_GEOM_NAME}".`);
@@ -208,9 +211,15 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     return { model: this.model, data: this.data };
   }
 
-  private resetLive(): void {
+  private resetLive(blockStart?: readonly [number, number]): void {
     const { model, data } = this.live();
+    const start = blockStart === undefined ? null : checkBlockStart(blockStart); // before the live data is touched
     this.mj.mj_resetDataKeyframe(model, data, this.homeKey);
+    if (start !== null) {
+      const qpos = data.qpos as Float64Array;
+      qpos[this.blockQposAdr] = start[0];
+      qpos[this.blockQposAdr + 1] = start[1];
+    }
     this.mj.mj_forward(model, data);
     const ctrl = data.ctrl as Float64Array;
     for (let i = 0; i < this.nu; i++) this.ctrl[i] = ctrl[i]!;
@@ -229,8 +238,8 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     return this.tickCount;
   }
 
-  reset(): void {
-    this.resetLive();
+  reset(blockStart?: readonly [number, number]): void {
+    this.resetLive(blockStart);
   }
 
   /** Starts the sequence for a new gripper command, or applies it at once, by scheme. */

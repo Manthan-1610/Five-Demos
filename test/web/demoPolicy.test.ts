@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Policy } from "../../src/core/policy.js";
 import type { Dataset } from "../../src/core/train.js";
-import { GRIPPER_ACTION_INDEX, MAX_EE_STEP, STATE_SIZE } from "../../src/sim/index.js";
+import { GRIPPER_ACTION_INDEX, MAX_EE_STEP, POLICY_CLOSE_THRESHOLD, STATE_SIZE } from "../../src/sim/index.js";
 import { DEMO_WEIGHTS_HASH } from "../../src/web/selfcheck/expected.js";
 import { SAMPLE_FILE_NAMES, TRAINING_SAMPLES, sampleDemos, trainDemoPolicy, trainingSet, type SampleTexts } from "../../src/web/selfcheck/workloads.js";
 
@@ -28,9 +28,9 @@ import { SAMPLE_FILE_NAMES, TRAINING_SAMPLES, sampleDemos, trainDemoPolicy, trai
  * can start a grasp.
  *
  * A good fit is NOT task success. In closed loop this policy never lifted the
- * block: 0 of 20 rollouts, all identical because there is one block start
- * (workload P in src/web/selfcheck/workloads.ts; recorded in
- * bench/results/browsers.json).
+ * block: 0 of 20 rollouts, all identical because every self-check rollout uses
+ * the default block start (workload P in src/web/selfcheck/workloads.ts;
+ * recorded in bench/results/browsers.json).
  */
 
 const TRAIN_TIMEOUT_MS = 120_000;
@@ -64,8 +64,9 @@ function measureFit(d: Dataset, act: Act): Fit {
       movingError += e;
       movingSamples++;
     }
-    // The gripper output is the probability of "close"; targets are 0 or 1.
-    if (out[GRIPPER_ACTION_INDEX]! > 0.5 !== target[GRIPPER_ACTION_INDEX]! > 0.5) gripperWrong++;
+    // The gripper output is the probability of "close", judged by the same threshold as in a rollout.
+    // The recorded target is exactly 0 or 1, so 0.5 only tells the two apart; it is not that threshold.
+    if (out[GRIPPER_ACTION_INDEX]! > POLICY_CLOSE_THRESHOLD !== target[GRIPPER_ACTION_INDEX]! > 0.5) gripperWrong++;
   }
   return { motionError: error / d.count, movingError: movingError / movingSamples, movingSamples, gripperWrong: gripperWrong / d.count };
 }

@@ -77,7 +77,7 @@ Source: `browsers.json` `engines[].report.rollouts`.
 
 **The 10 s verdict rests on C**, which is slower in every engine. The notes inside `browsers.json` do not say this.
 
-- **P, the trained policy, measures cost only.** Its 20 rollouts are identical, because the scene loader accepts only one block start. P never closes the gripper and never runs an automatic sequence: the arm moves above the block and hovers. It lifted the block in 0 of 20 rollouts. P covers policy inference, IK and physics without a grasp.
+- **P, the trained policy, measures cost only.** Its 20 rollouts are identical, because they all use the same block start. (Update 2026-12-24: when this was measured, the scene accepted only that start. It now accepts others, and the self-check keeps the default start on purpose, so its results stay comparable.) P never closes the gripper and never runs an automatic sequence: the arm moves above the block and hovers. It lifted the block in 0 of 20 rollouts. P covers policy inference, IK and physics without a grasp.
 - **C, the scripted demos, carries the grasp cost.** It replays the 10 scripted demos twice each, with their automatic sequences. The policy runs every tick and its output is discarded. C lifted the block in 20 of 20 rollouts, and every demo reached its `finalStateHash` at its last tick.
 - **No claim about learning.** Neither workload says how well the policy learns the task.
 - **Splitting the work is safe.** 1 and 4 workers give the same combined hash: P `fb7ee9fdc84dd547`, C `061793bd85466b27`. Four workers make C about 3 times faster, which is the fallback for slower machines.
@@ -217,4 +217,4 @@ Close-ups of two possible folded faces, seen from 25 mm. A folded face is a smal
 - Browser speed on Linux or macOS: CI checks the 32 values there, not the times. No browser has been tested on an ARM processor.
 - The self-check over a network, and load times on a real connection.
 - Mobile browsers.
-- Policy rollouts from different block positions, because the scene loader accepts only one.
+- Policy rollouts from different block positions. (Update 2026-12-24: when this was written, the scene accepted only one block start. It now accepts others, but the self-check keeps the default start on purpose, so this is still not measured in the browsers.)

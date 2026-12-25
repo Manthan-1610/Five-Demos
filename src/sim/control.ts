@@ -10,9 +10,9 @@
 // Heights (gripperframe site z, metres; table top z = 0.05, block centre at rest z ~ 0.065).
 
 /**
- * Hover height. The jaw tips sit about 6 mm below gripperframe, so they clear
- * the top of the block (z 0.08) by about 14 mm, and a held block hangs about
- * 3.3 cm above the table (block centre measured at z 0.098 while carried).
+ * Hover height. The jaw tips sit about 6 mm below gripperframe, so they clear the top of the block (z 0.08) by about 14 mm.
+ * Not during fast back-and-forth cursor motion: the hand then dips, and the open jaws can hit the block (E26 in docs/known-issues.md).
+ * A held block hangs about 3.3 cm above the table (block centre measured at z 0.098 while carried).
  */
 export const HOVER_Z = 0.1;
 /** Grasp height: jaw tips about 1 cm above the table, gripperframe at the block centre (+1 mm). */
@@ -115,7 +115,55 @@ export function quantize(v: number): number {
 // ---------------------------------------------------------------------------
 // Scene layout (must match assets/scenes/so101_prototype_web.xml; checked at load).
 
-/** Block start xy (body pos in the scene XML; z 0.066, 1 mm above the table). */
+/** Default block start xy (body pos in the scene XML; z 0.066, 1 mm above the table). */
 export const BLOCK_START_XY: readonly [number, number] = Object.freeze([0.21, 0]) as readonly [number, number];
 /** Target marker centre xy. */
 export const TARGET_XY: readonly [number, number] = Object.freeze([0.28, 0.04]) as readonly [number, number];
+
+// ---------------------------------------------------------------------------
+// Where the block may start.
+
+/** Block centre within this horizontal distance of the target centre counts as on the target, metres (the marker radius). The rest of the success rule is in rollout.ts. */
+export const SUCCESS_RADIUS = 0.02;
+/**
+ * A block start must be at least SUCCESS_RADIUS plus this margin from the
+ * target centre, metres, so that a block nobody has touched never counts as on
+ * the target. 1 cm is far more than what moves an untouched block: rounding of
+ * the start (under 0.001 mm) and settling onto the table (under 0.2 mm; 0.13 mm
+ * was the largest measured).
+ *
+ * The margin does NOT cover a block that the hand touches. A missed grasp can
+ * push the block onto the target without a lift (one can be enough near the
+ * target, repeated ones can do it from farther away). The open jaws can also
+ * knock it when the cursor moves quickly back and forth above it, because the
+ * hand then dips. Both can still count as success (E3 in docs/known-issues.md).
+ * The whole exclusion (3 cm) takes about 8% of the reach area.
+ */
+export const BLOCK_START_TARGET_MARGIN = 0.01;
+
+/**
+ * Checks a block start and returns it rounded with quantize(). Rounding comes
+ * first; the rules apply to the rounded value: exactly two finite numbers,
+ * inReachRegion, and at least SUCCESS_RADIUS + BLOCK_START_TARGET_MARGIN from
+ * TARGET_XY. A start exactly at that distance is allowed. The distance is
+ * compared in whole micrometres, so the boundary is exact. Throws an Error
+ * naming the value and the broken rule. The result is a new array.
+ */
+export function checkBlockStart(start: readonly [number, number]): readonly [number, number] {
+  const given: unknown = start; // callers may pass data that was never type-checked
+  if (!Array.isArray(given)) throw new Error(`block start ${String(given)}: must be an array of two finite numbers`);
+  const shown = `block start (${given.map((v) => (typeof v === "string" ? JSON.stringify(v) : String(v))).join(", ")})`;
+  if (given.length !== 2 || !Number.isFinite(given[0]) || !Number.isFinite(given[1])) {
+    throw new Error(`${shown}: must be exactly two finite numbers`);
+  }
+  const x = quantize(given[0] as number);
+  const y = quantize(given[1] as number);
+  if (!inReachRegion(x, y)) throw new Error(`${shown}: outside the reach region`);
+  const ex = Math.round((x - TARGET_XY[0]) * QUANTA_PER_METRE);
+  const ey = Math.round((y - TARGET_XY[1]) * QUANTA_PER_METRE);
+  const min = Math.round((SUCCESS_RADIUS + BLOCK_START_TARGET_MARGIN) * QUANTA_PER_METRE);
+  if (ex * ex + ey * ey < min * min) {
+    throw new Error(`${shown}: closer than ${min / QUANTA_PER_METRE} m to the target centre (${TARGET_XY[0]}, ${TARGET_XY[1]})`);
+  }
+  return [x, y];
+}

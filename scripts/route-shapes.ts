@@ -24,6 +24,10 @@
  * The output is JSON on stdout. Exit 0, or exit 2 (after printing) if any
  * demo fails to replay to its finalStateHash. On a missing or invalid file it
  * prints ONE line to stderr and exits 1.
+ *
+ * Demos that start the block anywhere but BLOCK_START_XY cannot be replayed yet
+ * (replayDemo throws; D1 in docs/known-issues.md). A file that contains one
+ * gets no report: one line on stderr and exit 1.
  */
 import { readFileSync, statSync } from "node:fs";
 import {

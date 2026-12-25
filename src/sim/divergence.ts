@@ -42,21 +42,22 @@ import type { DivergencePair, DivergenceReport } from "./prototypeApi.js";
 /**
  * Divergence threshold, metres: one block width (3 cm). With endpoint
  * offsets discounted up to ENDPOINT_TOLERANCE_M (4 cm), same-route demos
- * differ only by their lateral wobble (at most 1 cm each, so at most about
- * 2 cm apart); routes that pass at least 5 cm to one side stay at least
- * about 4 cm from a wobbly straight demo and about 10 cm from the opposite
- * side. 3 cm sits between the two, and is also the size at which a policy
- * averaging two routes would visibly miss the 3 cm block on a 20 x 30 cm
- * table.
+ * from the same block start differ only by their lateral wobble (at most
+ * 1 cm each, so at most about 2 cm apart); routes that pass at least 5 cm to
+ * one side stay at least about 4 cm from a wobbly straight demo and about
+ * 10 cm from the opposite side. Demos from distant block starts can exceed
+ * the threshold on the same route. 3 cm sits between the two, and is also
+ * the size at which a policy averaging two routes would visibly miss the
+ * 3 cm block on a 20 x 30 cm table.
  */
 export const THRESHOLD_M = 0.03;
 /**
- * Endpoint tolerance, metres: 4 cm = 2 x SUCCESS_RADIUS (0.02 m, session.ts),
+ * Endpoint tolerance, metres: 4 cm = 2 x SUCCESS_RADIUS (0.02 m, control.ts),
  * the largest distance between the release points of two demos that both
  * pass the success test (block within 2 cm of the target). Start and end
  * offsets between two phase paths up to this length are discounted before
- * the Frechet distance; any excess still counts. A literal here (not an
- * import from session.ts) keeps divergence.ts free of the session module.
+ * the Frechet distance; any excess still counts. A literal, not
+ * computed from SUCCESS_RADIUS: change the two together.
  */
 export const ENDPOINT_TOLERANCE_M = 0.04;
 /**

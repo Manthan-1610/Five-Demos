@@ -234,8 +234,10 @@ What the sections do:
   then the first 168 rows again), 100 epochs. Budget 5 s.
 - **rollouts**: 20 rollouts of 500 ticks with IK, physics and the policy evaluated every
   tick; first 1 worker, then min(4, `hardwareConcurrency`). Budget 10 s, judged on the
-  slower workload. "P" is the trained policy in closed loop. `loadPrototypeScene()`
-  accepts only the block start `BLOCK_START_XY`, so its 20 rollouts are identical. "P"
+  slower workload. "P" is the trained policy in closed loop. Its 20 rollouts are
+  identical, because every self-check rollout uses the default block start
+  `BLOCK_START_XY`. This is on purpose: the self-check is a frozen reference. The scene
+  itself accepts other starts (src/sim/README.md, "Block starts"). "P"
   never closes the gripper: the arm moves above the block and hovers, so only "C"
   contains automatic sequences and grasp contacts. "C" replays the 10 scripted demos
   twice, then holds still. "Lifted the block" only shows that contact cost is included;

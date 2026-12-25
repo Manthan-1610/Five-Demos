@@ -7,7 +7,7 @@
  * objects onto prototypes, and rejects any key it does not know.
  */
 import type { Dataset } from "../core/train.js";
-import { MAX_EE_STEP } from "./control.js";
+import { BLOCK_START_XY, MAX_EE_STEP } from "./control.js";
 import { VERTICAL_SCHEMES, type VerticalScheme } from "./prototype.js";
 import {
   CONTROL_HZ,
@@ -58,7 +58,7 @@ export const DEMO_END_REASONS: readonly DemoEndReason[] = Object.freeze(["finish
 export interface RecordedDemo {
   readonly actions: readonly (readonly number[])[];
   readonly states: readonly (readonly number[])[];
-  /** stateHash() after the last action; replayDemo must reproduce it. */
+  /** stateHash() after the last action; replayDemo reproduces it (so far only for demos that start the block at BLOCK_START_XY). */
   readonly finalStateHash: string;
   readonly endReason: DemoEndReason;
 }
@@ -308,8 +308,18 @@ export function parseDemoFile(text: unknown): ParseDemoFileResult {
  * each and returns the resulting stateHash(). For a demo recorded on a scene
  * with the same vertical scheme it equals demo.finalStateHash bit for bit.
  * Leaves the scene in the replayed final state.
+ *
+ * Only demos that start with the block at BLOCK_START_XY can be replayed so
+ * far. For any other start in the first state row it throws, before touching
+ * the scene. parseDemoFile and importDemos still accept such a demo.
  */
 export function replayDemo(scene: PrototypeScene, demo: RecordedDemo): string {
+  const first = demo.states[0];
+  if (first !== undefined && (first[4] !== BLOCK_START_XY[0] || first[5] !== BLOCK_START_XY[1])) {
+    throw new Error(
+      `replayDemo: the demo starts with the block at (${first[4]}, ${first[5]}), expected (${BLOCK_START_XY[0]}, ${BLOCK_START_XY[1]}); replay from other block starts is not supported yet`,
+    );
+  }
   scene.reset();
   for (let k = 0; k < demo.actions.length; k++) scene.tick(demo.actions[k]!);
   return scene.stateHash();

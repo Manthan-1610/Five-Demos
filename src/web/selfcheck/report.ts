@@ -172,7 +172,7 @@ export interface WorkerSetup {
 }
 
 export interface RolloutRun {
-  /** "P": trained policy, closed loop, 20 identical rollouts (one block start; see workloads.ts); it never closes the gripper. "C": committed demos replayed, policy inference run and discarded. */
+  /** "P": trained policy, closed loop, 20 identical rollouts (all from the default block start; see workloads.ts); it never closes the gripper. "C": committed demos replayed, policy inference run and discarded. */
   readonly workload: "P" | "C";
   readonly workers: number;
   readonly rollouts: number;

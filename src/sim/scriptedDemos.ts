@@ -25,20 +25,26 @@
  * the plan stay the same; with no options (or with both offsets undefined)
  * a plan is bit-identical to the plan of earlier rounds.
  *
+ * Block start (opt-in, week 2): options.blockStart moves the block and centres
+ * the grasp aim on it. It adds no Rng draws either; without it the block starts
+ * at BLOCK_START_XY. The start is not limited to places the grasp handles well
+ * (E2 in docs/known-issues.md).
+ *
  * Synthetic 5-demo set kinds (syntheticSetPlans / syntheticSetFamilies):
  * - "same", "3left2right" (SyntheticSetKind): the original kinds, unchanged;
  * - "same-spread", "3left2right-spread" (SpreadSetKind): the same plans
  *   (same families, same Rng seeds seed * 16 + i) with demo i's release aim
  *   moved by SPREAD_RELEASE_OFFSETS[i], five fixed points on the circle of
- *   radius SPREAD_RADIUS_M = 0.018 m (0.9 x SUCCESS_RADIUS, session.ts)
+ *   radius SPREAD_RADIUS_M = 0.018 m (0.9 x SUCCESS_RADIUS, control.ts)
  *   around the target centre, on top of the 3 mm aim noise. The release aims
  *   of two demos are then up to about 3.6 cm apart: the spread that the 2 cm
  *   success radius allows between two successful demos.
  */
 import { Rng } from "../core/rng.js";
-import { ACTUATE_TICKS, BLOCK_START_XY, HOME_EE, TARGET_XY, inReachRegion } from "./control.js";
+import { ACTUATE_TICKS, BLOCK_START_XY, HOME_EE, TARGET_XY, checkBlockStart, inReachRegion } from "./control.js";
 import { STATE_SIZE, type RecordedDemo } from "./demo.js";
 import type { XyPath } from "./divergence.js";
+import { LIFT_Z, isGrasped } from "./rollout.js";
 import type { PrototypeSessionExt } from "./session.js";
 
 export type ScriptedFamily = "same" | "left" | "right";
@@ -60,15 +66,15 @@ export const PAUSE_MIN_TICKS = 5;
 export const PAUSE_MAX_TICKS = 25;
 /** Block pushed: its xy moved more than this before the first close command, metres. */
 export const PUSH_THRESHOLD_M = 0.005;
-/** Block counted as lifted above this z (rest ~ 0.0649); a drop is a lifted block back below DROP_Z while still commanded closed. */
-export const LIFT_Z = 0.075;
+export { LIFT_Z };
+/** A drop is a lifted block (above LIFT_Z, rollout.ts) back below this z while still commanded closed. */
 export const DROP_Z = 0.07;
 /** cos(5 degrees): a block axis this close to vertical counts as resting on a face. */
 export const UPRIGHT_COS = 0.9961946980917455;
 
 /** Largest accepted length of options.graspOffset / options.releaseOffset of planScriptedDemo, metres. */
 export const MAX_AIM_OFFSET_M = 0.05;
-/** Radius of the release-spread circle of the "-spread" set kinds, metres: 0.9 x SUCCESS_RADIUS (0.02 m, session.ts). */
+/** Radius of the release-spread circle of the "-spread" set kinds, metres: 0.9 x SUCCESS_RADIUS (0.02 m, control.ts). */
 export const SPREAD_RADIUS_M = 0.018;
 /**
  * Release-aim offsets (metres, added to the release aim after the aim
@@ -90,6 +96,8 @@ export interface ScriptedPlanOptions {
   readonly graspOffset?: readonly [number, number];
   /** xy offset added to the release aim after the aim noise, metres; length at most MAX_AIM_OFFSET_M. */
   readonly releaseOffset?: readonly [number, number];
+  /** Where the block starts, and the centre of the grasp aim; checked and rounded by checkBlockStart (control.ts). Default BLOCK_START_XY. */
+  readonly blockStart?: readonly [number, number];
 }
 
 function checkOffset(name: string, o: readonly [number, number] | undefined): void {
@@ -108,6 +116,8 @@ const B2_MAX = 0.09622504486493763;
 export interface ScriptedPlan {
   readonly seed: number;
   readonly family: ScriptedFamily;
+  /** Rounded block start of this plan (BLOCK_START_XY unless options.blockStart was given). */
+  readonly blockStart: readonly [number, number];
   /** Ticks holding the cursor at home before moving. */
   readonly startDelay: number;
   /** Cursor xy per tick, home -> grasp aim (pauses included). */
@@ -119,7 +129,11 @@ export interface ScriptedPlan {
   readonly openDelay: number;
   /** Extra ticks after the gripper has closed before the carry starts. */
   readonly settleTicks: number;
-  /** Planned points outside the reachable region (the clamp will move them); 0 for every plan of the default layout. */
+  /**
+   * Planned points outside the reachable region; the session clamp moves them.
+   * 0 for every plan from the default block start without offsets; can be above
+   * 0 for other starts, where the aim noise, wobble or detour crosses the edge.
+   */
   readonly outsideRegion: number;
 }
 
@@ -187,11 +201,12 @@ function legPath(rng: Rng, from: readonly [number, number], to: readonly [number
 }
 
 /**
- * Deterministic plan for one scripted demo of the default prototype layout.
- * options (opt-in) moves the grasp / release aim by a fixed xy offset after
- * the aim noise; it adds no Rng draws, and without it the plan is
- * bit-identical to earlier rounds. Throws for an unknown family, or for an
- * offset that is not two finite numbers or is longer than MAX_AIM_OFFSET_M.
+ * Deterministic plan for one scripted demo of the prototype layout.
+ * options (opt-in) sets the block start, and moves the grasp / release aim by
+ * a fixed xy offset after the aim noise; it adds no Rng draws, and without it
+ * the plan is bit-identical to earlier rounds. Throws for an unknown family,
+ * for an offset that is not two finite numbers or is longer than
+ * MAX_AIM_OFFSET_M, or for a block start that checkBlockStart rejects.
  * Planned points outside the reach region are counted in outsideRegion (the
  * session clamp would move them).
  */
@@ -201,13 +216,14 @@ export function planScriptedDemo(seed: number, family: ScriptedFamily, options?:
   const releaseOffset = options?.releaseOffset;
   checkOffset("graspOffset", graspOffset);
   checkOffset("releaseOffset", releaseOffset);
+  const blockStart = checkBlockStart(options?.blockStart === undefined ? BLOCK_START_XY : options.blockStart);
   const rng = new Rng(seed);
   const side = family === "left" ? 1 : family === "right" ? -1 : 0;
   const startDelay = rng.nextInt(MAX_START_DELAY + 1);
   const home: [number, number] = [HOME_EE[0], HOME_EE[1]];
   const grasp: [number, number] = [
-    BLOCK_START_XY[0] + rng.uniform(-AIM_NOISE_M, AIM_NOISE_M),
-    BLOCK_START_XY[1] + rng.uniform(-AIM_NOISE_M, AIM_NOISE_M),
+    blockStart[0] + rng.uniform(-AIM_NOISE_M, AIM_NOISE_M),
+    blockStart[1] + rng.uniform(-AIM_NOISE_M, AIM_NOISE_M),
   ];
   const release: [number, number] = [
     TARGET_XY[0] + rng.uniform(-AIM_NOISE_M, AIM_NOISE_M),
@@ -234,6 +250,7 @@ export function planScriptedDemo(seed: number, family: ScriptedFamily, options?:
   return {
     seed,
     family,
+    blockStart,
     startDelay,
     leg1: Float64Array.from(leg1),
     leg2: Float64Array.from(leg2),
@@ -280,13 +297,14 @@ const ARRIVE_TIMEOUT = 60;
 const END_TIMEOUT = 150;
 
 /**
- * Runs one plan through the session's real input path: startDemo, then per
- * tick setCursorTarget + advance(1), toggleGripper at the planned moments,
- * and finishDemo if the demo has not ended by itself (success or cap).
- * Returns the recorded demo and push / drop statistics.
+ * Runs one plan through the session's real input path: startDemo with the
+ * block at plan.blockStart, then per tick setCursorTarget + advance(1),
+ * toggleGripper at the planned moments, and finishDemo if the demo has not
+ * ended by itself (success or cap). Returns the recorded demo and push / drop
+ * statistics.
  */
 export function runScriptedDemo(session: PrototypeSessionExt, plan: ScriptedPlan): ScriptedRunResult {
-  session.startDemo();
+  session.startDemo(plan.blockStart);
   if (!session.recording) throw new Error("runScriptedDemo: the session is not recording (demo list full?)");
   const scene = session.scene;
   const start = scene.blockPosition();
@@ -302,7 +320,8 @@ export function runScriptedDemo(session: PrototypeSessionExt, plan: ScriptedPlan
       const ey = b[1]! - start[1]!;
       maxPush = Math.max(maxPush, Math.sqrt(ex * ex + ey * ey));
     } else if (scene.gripperClosed()) {
-      if (b[2]! > LIFT_Z) lifted = true;
+      // Raw z AFTER the tick; the shared rollout (rollout.ts) checks the quantised z observed BEFORE it.
+      if (isGrasped(b[2]!, true)) lifted = true;
       if (lifted && b[2]! < DROP_Z) dropped = true;
     }
   };

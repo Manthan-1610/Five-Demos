@@ -1,6 +1,7 @@
 /**
  * Spike task 2: PrototypeSession, the input path, the 50 Hz controller loop,
- * demo recording, import / export and the divergence report for one scene.
+ * demo recording, import / export and the divergence report for one scene. The
+ * success rule and the state row are shared with rollouts: rollout.ts.
  *
  * Fixed timestep: input setters only store values. advance(n) runs n control
  * ticks; each tick samples the stored input at the tick boundary, turns it
@@ -27,12 +28,7 @@ import {
   quantize,
 } from "./control.js";
 import { clampFinite } from "./ik.js";
-import {
-  STATE_SIZE,
-  parseDemoFile,
-  serializeDemoFile,
-  type RecordedDemo,
-} from "./demo.js";
+import { parseDemoFile, serializeDemoFile, type RecordedDemo } from "./demo.js";
 import { divergenceReport, type DivergenceReportExt } from "./divergence.js";
 import type { PrototypeSceneExt, VerticalScheme } from "./prototype.js";
 import {
@@ -47,19 +43,12 @@ import {
   type PrototypeScene,
   type PrototypeSession,
 } from "./prototypeApi.js";
+import { SuccessHold, observeState, successNow } from "./rollout.js";
 
-// ---------------------------------------------------------------------------
-// Automatic success detection (ends a demo with endReason "success").
+// The success rule that ends a demo with endReason "success" is in rollout.ts (its radius in control.ts).
+export { SUCCESS_RADIUS } from "./control.js";
+export { SUCCESS_HOLD_TICKS, SUCCESS_MAX_SPEED, SUCCESS_Z_MAX, SUCCESS_Z_MIN } from "./rollout.js";
 
-/** Block centre within this horizontal distance of the target centre, metres (the marker radius). */
-export const SUCCESS_RADIUS = 0.02;
-/** Block centre z band while resting on the table (rest z is about 0.0649). */
-export const SUCCESS_Z_MIN = 0.06;
-export const SUCCESS_Z_MAX = 0.07;
-/** Block linear speed below this, m/s. */
-export const SUCCESS_MAX_SPEED = 0.01;
-/** The conditions (plus jaws open and no automatic sequence running) must hold this many consecutive ticks. */
-export const SUCCESS_HOLD_TICKS = 5;
 /** Toggles queued between two ticks beyond this are dropped. */
 export const MAX_PENDING_TOGGLES = 4;
 
@@ -99,7 +88,7 @@ class Session implements PrototypeSessionExt {
   private rec = false;
   private recActions: number[][] = [];
   private recStates: number[][] = [];
-  private successRun = 0;
+  private readonly successHold = new SuccessHold();
   private list: RecordedDemo[] = [];
   private endReason: DemoEndReason | null = null;
   private readonly clampOut = new Float64Array(2);
@@ -164,20 +153,7 @@ class Session implements PrototypeSessionExt {
   }
 
   observe(): number[] {
-    const ee = this.scene.eePosition();
-    const block = this.scene.blockPosition();
-    const target = this.scene.targetPosition();
-    const row = new Array<number>(STATE_SIZE);
-    row[0] = quantize(ee[0]!);
-    row[1] = quantize(ee[1]!);
-    row[2] = quantize(ee[2]!);
-    row[3] = this.scene.jawClosed() ? 1 : 0;
-    row[4] = quantize(block[0]!);
-    row[5] = quantize(block[1]!);
-    row[6] = quantize(block[2]!);
-    row[7] = quantize(target[0]!);
-    row[8] = quantize(target[1]!);
-    return row;
+    return observeState(this.scene);
   }
 
   /** Samples the input at a tick boundary and returns the action of this tick. */
@@ -220,19 +196,6 @@ class Session implements PrototypeSessionExt {
     return [dx, dy, g];
   }
 
-  private successNow(): boolean {
-    const s = this.scene;
-    if (s.gripperClosed() || s.jawClosed() || s.autoSequenceActive()) return false;
-    const b = s.blockPosition();
-    const t = s.targetPosition();
-    const ex = b[0]! - t[0]!;
-    const ey = b[1]! - t[1]!;
-    if (ex * ex + ey * ey > SUCCESS_RADIUS * SUCCESS_RADIUS) return false;
-    if (b[2]! < SUCCESS_Z_MIN || b[2]! > SUCCESS_Z_MAX) return false;
-    const v = s.blockVelocity();
-    return v[0]! * v[0]! + v[1]! * v[1]! + v[2]! * v[2]! <= SUCCESS_MAX_SPEED * SUCCESS_MAX_SPEED;
-  }
-
   private endDemo(reason: DemoEndReason): boolean {
     this.rec = false;
     if (this.recActions.length < 1) {
@@ -262,27 +225,26 @@ class Session implements PrototypeSessionExt {
       }
       this.scene.tick(action);
       if (this.rec) {
-        this.successRun = this.successNow() ? this.successRun + 1 : 0;
-        if (this.successRun >= SUCCESS_HOLD_TICKS) this.endDemo("success");
+        if (this.successHold.update(successNow(this.scene))) this.endDemo("success");
         else if (this.recActions.length >= MAX_DEMO_TICKS) this.endDemo("cap");
       }
     }
   }
 
   /** Back to home with nothing recorded or queued. Kept demos, lastEndReason and held keys stay. */
-  private resetRecording(): void {
-    this.scene.reset();
+  private resetRecording(blockStart?: readonly [number, number]): void {
+    this.scene.reset(blockStart); // first: an invalid start throws here, before anything has changed
     this.cursorX = HOME_EE[0];
     this.cursorY = HOME_EE[1];
     this.armed = false;
     this.pendingToggles = 0;
     this.recActions = [];
     this.recStates = [];
-    this.successRun = 0;
+    this.successHold.reset();
   }
 
-  startDemo(): void {
-    this.resetRecording();
+  startDemo(blockStart?: readonly [number, number]): void {
+    this.resetRecording(blockStart);
     // A full list (MAX_DEMOS_PER_FILE) resets the scene but does not record.
     this.rec = this.list.length < MAX_DEMOS_PER_FILE;
   }
@@ -294,7 +256,9 @@ class Session implements PrototypeSessionExt {
 
   undoDemo(): boolean {
     if (this.rec) {
-      // Discards the current recording, not a kept demo.
+      // Discards the current recording, not a kept demo. The block goes back to
+      // the default start; whether a retry should keep its start is undecided (D1 in
+      // docs/known-issues.md).
       this.resetRecording();
       this.rec = false;
       return true;

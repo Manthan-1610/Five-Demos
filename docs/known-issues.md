@@ -2,25 +2,25 @@
 
 Open bugs, hidden edge cases and architectural debt. The first list comes from a one-time audit of the code at commit `3b22fa9` (2026-12-24). After that, reviews check only what a change adds, updates or deletes, and add what they find here.
 
-**How to use this file.** Remove an entry in the commit that fixes it. When you remove an entry, search the code for its number, because comments point to D1, D6 and D8. Do not report an entry again as new. `E` is an edge case and `D` is architectural debt. Unless an entry says otherwise, it was reproduced or confirmed by a second reviewer who tried to disprove it.
+**How to use this file.** Remove an entry in the commit that fixes it. When you remove an entry, search the whole repo for its number. Code comments point to D1, E2, E3, E26, D6 and D8, and `src/sim/README.md` links to several entries. Do not report an entry again as new. `E` is an edge case and `D` is architectural debt. Unless an entry says otherwise, it was reproduced or confirmed by a second reviewer who tried to disprove it.
 
 | When to fix | Entries |
 | --- | --- |
-| [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, E23, D1, D2, D3, D8, D9 |
+| [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, E23, D1, D2, D8, D9, D14 |
 | [Before the first deploy](#before-the-first-deploy) | E10, E11, E12, E13, D4 |
-| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, E21, E22, E24, E25, D5, D6, D7, D10 to D13 |
+| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, E21, E22, E24 to E29, D5, D6, D7, D10 to D13 |
 
 Work that is missing rather than broken is under [Not built or still open from week 1](#not-built-or-still-open-from-week-1).
 
 ## Before week-2 learning work
 
-E2, E3, D1 and D3 belong together, as the first piece of the varied-block-start work. Settle E23 and D9 when the new demo data is made.
+E2, E3 and D1 belong together: they are what is left of the varied-block-start work. `src/sim` can already start the block anywhere in the reach region that is at least 3 cm from the target centre (`checkBlockStart` in `src/sim/control.ts`). The app still uses only the default start, (0.21, 0). Fix D14 before the app offers other starts. Settle E23 and D9 when the new demo data is made.
 
 ### E2. Grasping is less reliable towards the sides (high)
 - **Where:** `WRIST_ROLL_FIXED` in `src/sim/ik.ts`, used in `src/sim/prototype.ts`.
-- **Trigger:** a block start 25 degrees or more to the side of the arm, with a few millimetres of aim error. It cannot happen today, because there is only one block start.
+- **Trigger:** a block start 25 degrees or more to the side of the arm, with a few millimetres of aim error. Scripted demos and rollouts can start the block there now. The app cannot, because it uses only the default start.
 - **Effect:** the jaws turn with the arm but the block does not, so they meet it at an angle. The heatmap would show failures that the player's demos did not cause.
-- **Evidence:** scripted pick-and-place from 1,000 random starts per setup (three random seeds), with up to 5 mm of aim error on each axis. This is a Node script, not human demos.
+- **Evidence from the audit:** scripted pick-and-place from 1,000 random starts per setup (three random seeds), with up to 5 mm of aim error on each axis. This is a Node script, not human demos.
 
 | Setup | Placed, arm turned under 25 degrees | Placed, 25 degrees or more |
 | --- | --- | --- |
@@ -28,13 +28,26 @@ E2, E3, D1 and D3 belong together, as the first piece of the varied-block-start 
 | Wrist turned with the arm | 600 of 601 | 378 of 399 (95%) |
 | Block turned to face the arm | 601 of 601 | 399 of 399 |
 
-- **Proposed fix:** start the block turned to face the arm. The angle follows from the start position, so the policy state and the demo file need no new field. At today's start the angle is zero, so existing hashes should not change. Compute the rotation from the rounded start (see D1) with square roots only, because `src/sim` may not use `Math.atan2`, `sin` or `cos`. This changes a design decision ("the block starts unrotated"), so it needs the founder's approval.
+- **Evidence from the built code (2026-12-24):** scripted pick-and-place succeeded from 933 of 1,000 allowed starts (93.3%, 95% interval 91.6 to 94.7).
+  - Below 25 degrees: 596 of 596. At 25 degrees or more: 337 of 404 (83.4%). In that second group the side with y below 0 did worse: 161 of 215, against 176 of 189.
+  - Of the 67 failures, 42 dropped the block, 19 never lifted it, and 6 lifted it without dropping it but did not succeed.
+  - Method: starts uniform over the allowed area (seed 20261224), plan seeds 1 to 1000, family "same", 3 mm aim noise, block not turned. The angle is measured around the pan axis at x = 0.0388, y = 0. Success means the demo ended with `endReason` "success".
+  - This is a measurement, not a gate, and the script is not in the repo. The audit table used up to 5 mm of aim error, so the two are not directly comparable.
+- **Proposed fix:** start the block turned to face the arm. The angle follows from the start position, so the policy state and the demo file need no new field. At the default start the angle is zero, so existing hashes should not change. Compute the rotation from the rounded start (`checkBlockStart` returns it) with square roots only, because `src/sim` may not use `Math.atan2`, `sin` or `cos`. This changes a design decision ("the block starts unrotated"), so it needs the founder's approval.
 
-### E3. A block that starts on the target counts as success (medium)
-- **Where:** `successNow` in `src/sim/session.ts`.
-- **Trigger:** a block start within 2 cm of the target. It cannot happen today.
-- **Effect:** the demo ends as a success after 8 ticks with no input. A heatmap using the same rule would show a false patch of success.
-- **Fix:** keep starts away from the target by the success radius plus a margin, and require one completed grasp before success can count.
+### E3. A demo can succeed without a grasp (medium)
+- **Where:** `successNow` in `src/sim/rollout.ts`; its radius `SUCCESS_RADIUS` is in `src/sim/control.ts`.
+- **Done:** a block start closer than 3 cm to the target centre is refused, so a block that nobody has touched no longer counts as success.
+- **Still open:** success needs neither a lift nor a close command. A block that is pushed onto the target counts.
+- **Trigger:** missed grasps that push the block, or open jaws that knock it (E26). Repeated missed grasps can already do this in today's app, from the default start. That is not new: the code at `c128b08` does the same.
+- **Effect:** the demo ends as a success and is kept as training data, although it shows no pick-and-place. A heatmap using the same rule would show false successes.
+- **Evidence:** scripts that drive the real session in Node. They are not in the repo. They looked for this failure, so none of the counts is a rate for real players.
+  - One missed grasp near the target. The block starts at (0.24999, 0.04). Closing 6 mm beyond the block centre in x (+6 mm) and reopening pushes it 29.3 mm, onto the target. It is never lifted (highest z 0.0655).
+  - Starting further away is not a safe substitute for the rule. A directed search found single missed grasps that do this from up to 6.79 cm from the target, and that is not a proven maximum.
+  - Five missed grasps in a row from the default start. Each closes beside the block, at (15, -15), (15, -10), (10, -5), (15, -10) and (10, -15) mm from where the block is at that moment. The demo ends in success with a highest block z of 0.0666, at tick 816 in the reviewers' run. The tick depends on the waiting time between grasps. The code at `c128b08` gave the same final hash.
+  - One missed grasp from the default start did not do it: 0 of 4,133 runs by one reviewer, and 0 of 121 in another reviewer's test.
+  - No close command at all: 19 of 500 runs with random fast cursor motion, from starts 3.02 cm from the target, ended in success.
+- **Fix:** require one completed grasp before success can count (planned for week 2, not built). That covers every case above.
 
 ### E6. Moving the mouse to "Finish demo" records a swing to the far corner (medium)
 - **Where:** `setCursorTarget` in `src/sim/session.ts`.
@@ -48,20 +61,24 @@ E2, E3, D1 and D3 belong together, as the first piece of the varied-block-start 
 - **Effect:** in the 10 scripted sample demos, the recorded gripper command changes 20 times in 2,332 ticks. The policy is wrong at all 20 and nowhere else. The average error hides this. It is only 0.88% of the 2,500 padded training samples (these 20 plus 2 in the repeated rows), and a rule that repeats the previous command scores the same. It fits the 20 speed-test rollouts that never lifted the block, but it is not proven to be the only cause.
 - **Fix:** decide it together with masking or trimming the demo samples. Measure errors at command changes separately from the average.
 
-### D1. Only one block start is supported (medium)
-- **Where:** scene loading and reset in `src/sim/prototype.ts`, `replayDemo` in `src/sim/demo.ts`, and `src/sim/scriptedDemos.ts`.
-- **Effect:** the loader refuses any other start. If only that check were removed, demos from other starts would replay with the block in the wrong place.
-- **Fix:** let reset take an optional start and pass it through recording, replay and the scripted demos. Round the start to 1 micrometre with `quantize` before using it, or replay will not match. Replay can then read it from the first recorded state row, after checking that it is inside the reach region, so demo files can stay at version 1. A discard also resets the scene, so decide whether the next try keeps the same start.
+### D1. Demos from other starts import but do not replay (medium)
+- **Where:** `replayDemo` in `src/sim/demo.ts` and the code that reads demos; `undoDemo` in `src/sim/session.ts`; `src/web/worker.ts`.
+- **Trigger:** a demo whose first state row has the block anywhere but the default start (0.21, 0). Scripts can make one. The app cannot record one, but it can import one.
+- **Effect:** code that reads demos treats such a demo in different ways.
+  - `importDemos` and `demosToDataset` accept it.
+  - `replayDemo` throws a clear error, before it touches the scene.
+  - `scripts/route-shapes.ts` gives no report for a file that contains one: one line on stderr and exit code 1.
+  - Self-check workload C would replay it from the default start and report `demoHashMatches` false. Its committed demos all start at the default, so this does not happen today.
+- **Fix for replay:** read the start from the first state row and pass it to `scene.reset`. Demo files can stay at version 1. `demo.ts` must not import `rollout.ts`, because `rollout.ts` imports `demo.ts`. Name the `block_x` and `block_y` positions in the state row (4 and 5) once, in the same change.
+- **Open decision:** whether a retry after a discard keeps its start. Today it goes back to the default.
+- **Missing in the app:** there is no control or worker message for choosing a start. When one is built:
+  - Answer a refused start as a normal reply. The worker treats every exception as fatal, so a refused start would stop the app.
+  - Clamp slightly inside the region. A point from `clampToReachRegion` can round to just outside it and is then refused as a start. This happened to 50,953 of 101,665 points that were clamped radially (seed 7), each by under 0.7 micrometres. The script is not in the repo.
 
 ### D2. The default training settings are not the measured ones (medium)
 - **Where:** `DEFAULT_TRAIN_CONFIG` in `src/core/train.ts`.
 - **Effect:** the default is 30 epochs at learning rate 0.001. The training benchmarks and the reference policy trained on demos use 100 epochs at 0.002. A training screen built on the default would train a weaker policy with no warning. In a rough probe, the default succeeded on 4 to 7 of 36 starts and the measured settings on 9 to 12.
 - **Fix:** make the measured values the default. Leave `DEMO_TRAIN` and `TOY_TRAIN` as fixed literals, because reference hashes depend on them.
-
-### D3. No shared code for running a policy and judging success (low)
-- **Where:** `successNow` in `src/sim/session.ts`; `rollout` in `src/web/selfcheck/workloads.ts`.
-- **Effect:** both are private. A second copy of the success rule for the heatmap could drift from the one used for demos.
-- **Fix:** create `src/sim/rollout.ts` with the success rule, the 0.5 gripper threshold and one rollout function, used by both.
 
 ### D8. Normalizer floors are not set (low)
 - **Where:** `MIN_STD` in `src/core/normalize.ts`, 1e-6 for every number in the state.
@@ -74,6 +91,13 @@ E2, E3, D1 and D3 belong together, as the first piece of the varied-block-start 
 - **Trigger:** new sample demos, for example for varied block starts. Today's files hold 2,332 ticks.
 - **Effect:** with 169 more ticks, the benchmark, the self-check page and the tests that train on the demos all stop with an error. With fewer, the missing rows are filled by repeating the start of the first demo (168 of its 198 ticks today), which gives that block start extra weight.
 - **Fix:** choose the sample count together with the new demo files. Do not compare ways of demonstrating on padded data.
+
+### D14. The route report flags demos only because they started in different places (medium)
+- **Where:** `THRESHOLD_M` and `ENDPOINT_TOLERANCE_M` in `src/sim/divergence.ts`.
+- **Trigger:** two demos that take the same route from block starts more than about 6 cm apart. It cannot happen with demos recorded in the app today, because they all use the default start.
+- **Effect:** the report would call the spread-out demos that the lesson recommends inconsistent.
+- **Evidence:** planned same-route pairs flagged as divergent: 0 of 381 with starts under 6 cm apart, 118 of 233 at 6 to 8 cm, and all 1,156 at 8 cm or more. A separate check with 60 recorded scripted demos (family "same", start seed 41) gave the same pattern: 0 of 498, 174 of 291, and all 981. Neither script is in the repo.
+- **Fix, before the app offers varied starts:** compare only demos with nearby starts, or measure the route relative to its start. In the same change, derive the tolerance from `SUCCESS_RADIUS`; today only a comment ties the two together.
 
 ## Before the first deploy
 
@@ -89,7 +113,7 @@ All five are low severity.
 
 ## When that code is next changed
 
-All seventeen are low severity.
+All twenty-one are low severity.
 
 | Entry | Problem | Fix |
 | --- | --- | --- |
@@ -103,6 +127,10 @@ All seventeen are low severity.
 | **E22.** `playwright.config.ts`, `e2e/prototype.e2e.ts` | If a program holds port 4173 but does not answer, the browser tests wait instead of failing at once. The keyboard test also holds each key for a fixed time, so it can fail if the page stalls for that long (reasoned, not reproduced). | Check the port before starting. Release the key after a number of ticks. |
 | **E24.** `bench/train.bench.ts` | Unknown or lost flags are ignored, so a mistyped check looks like a pass: `npm run bench -- --chek`, or `npm run bench --check` without the extra `--`. | Reject unknown flags, as `bench/sim.bench.ts` does, before CI uses `--check`. |
 | **E25.** `test/train.test.ts` | The toy closed-loop test has a 60 s limit and took 11 to 14 s on 4 logical CPUs. A runner four times slower would need about 45 to 56 s (reasoned, not reproduced). | Raise the limit to 120 s when the file is next edited. |
+| **E26.** Hover control in `src/sim/prototype.ts` | Fast back-and-forth cursor motion makes the hovering hand dip from z 0.10 to about 0.07, so the open jaws hit the block (its top is at z 0.08). From the default start, swings of 2 cm to each side in x, reversed every 8 ticks, moved the block about 105 mm with the gripper never closed. 5 of 84 tested patterns moved it more than 1 mm. Reproduced in Node, not with a real mouse. The code at `c128b08` does the same. | Separate work, because a controller change would change golden values. The completed-grasp rule in E3 stops the false success, but not the knock. |
+| **E27.** `policyAction` in `src/sim/rollout.ts` | A policy that outputs NaN looks like an ordinary failed rollout: the arm holds still with the gripper open, and no error is raised. A heatmap of such a policy would be all red. | Check that the policy output is finite when the heatmap is built. |
+| **E28.** `runRollout` in `src/sim/rollout.ts`, used with a session | A rollout on the scene of a session that is recording spoils the recording without an error. The demo is kept, but it does not replay to its hash. Nothing in `src` does this today. | Give heatmap rollouts their own scene. |
+| **E29.** `planScriptedDemo` in `src/sim/scriptedDemos.ts`, families "left" and "right" | From random allowed starts, about three in four plans leave the reach region: 221 of 300 left and 228 of 300 right, by up to 50.9 mm (seed 20261224; the script is not in the repo). The points outside are clamped, so the driven path is not the planned one. From the default start it was 0. | Check `plan.outsideRegion` before using these families as varied-start data. |
 | **D5.** `src/sim/demo.ts` | Demos with injected noise have no place for both the intended action and the applied motion. | When noise is built, store a seed and amplitude per demo. This needs a new file version. |
 | **D6.** `src/web/selfcheck/goldens.ts` | The shipped self-check page imports `test/fixtures/planarTask.ts`. | Move the file into `src/core`, update its importers and the path in `test/web/mathFunctions.test.ts`, and stop `src` from importing `test`. |
 | **D7.** `undo` in `src/web/worker.ts`, `src/web/main.ts` | One command means both "discard" and "remove the last demo", and the worker decides which when it arrives. If the recording ends just before the click, or before the command arrives, the press removes the last kept demo instead, usually the one that just ended. The page ignores repeated presses after a discard. A double-click that begins just after a demo ended by itself still removes two demos. | Add a separate `discard` command that carries the number of kept demos the page showed. Do it when the learning work next changes the worker. |
@@ -117,8 +145,9 @@ These are not bugs. Each entry says what is open, who can close it and where it 
 
 1. **Learning-design acceptance test: NOT built.** It does not run anywhere, in CI or locally.
    - It would check three outcomes: five clustered demos succeed near the cluster and fail far from it, five spread-out demos do clearly better, and ten demos with injected noise do best.
-   - It needs varied block starts ([D1](#d1-only-one-block-start-is-supported-medium)), a policy that does the task reliably, and noise support in recorded demos ([D5](#when-that-code-is-next-changed)).
-   - No policy does the task reliably yet. The one trained in the repo, for a speed test on raw scripted demos, lifted the block in 0 of 20 rollouts. They were identical, because there is only one start. A rough probe during the audit, with starts set by hand and code that is not in the repo, succeeded on at most 12 of 36 starts.
+   - Scripted demos and rollouts can already start the block in other places. The test still needs replay of such demos, so that they can be checked against their hashes ([D1](#d1-demos-from-other-starts-import-but-do-not-replay-medium)). It also needs a policy that does the task reliably, and noise support in recorded demos ([D5](#when-that-code-is-next-changed)).
+   - A test or gate that draws starts from the 3 cm circle around the default start must draw only allowed ones. Only 91.6% of that circle is allowed; (0.18, 0), for example, is refused.
+   - No policy does the task reliably yet. The one trained in the repo, for a speed test on raw scripted demos, lifted the block in 0 of 20 rollouts. They were identical, because every self-check rollout uses the default start. A rough probe during the audit, with starts set by hand and code that is not in the repo, succeeded on at most 12 of 36 starts.
    - In the toy task noise did not help, so the third outcome may prove wrong.
    - Closed by: the week-2 learning work. See [the toy results](../README.md#what-the-toy-task-showed).
 2. **CI speed calibration.** The training and physics times in CI are report-only until the speed of the shared runners is known. The physics time uses an idle arm. The full rollout workload with grasps is timed by the self-check page and `npm run bench:browsers`; no CI job records or checks a time for it, so time it on the runners before switching on a speed gate.
@@ -130,7 +159,7 @@ The checks that only a person can do (a second self-check run in a visible windo
 
 ## Known before the audit
 
-- **Cursor clamp rounding.** `clampToReachRegion` can land just outside the region. It is kept as an `it.fails` test.
+- **Cursor clamp rounding.** `clampToReachRegion` can land just outside the region. It is kept as an `it.fails` test. Such a point is now refused as a block start; see [D1](#d1-demos-from-other-starts-import-but-do-not-replay-medium).
 - **Toy task.** One training seed in five fails.
 - **Unexplained CI failure.** `web-e2e` failed once on `f5ba002`. Two fragile waits in the browser tests were fixed afterwards; a link to that failure is unproven.
 - **`bench:browsers`.** It can hang, a crash can hide a mismatch, and its validator accepts reduced workloads.

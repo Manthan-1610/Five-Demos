@@ -123,8 +123,13 @@ export interface PrototypeScene {
   readonly nv: number;
   readonly nu: number;
   readonly ngeom: number;
-  /** Back to keyframe "home" (qpos and ctrl), then mj_forward; resets controller state. */
-  reset(): void;
+  /**
+   * Back to keyframe "home" (qpos and ctrl), then mj_forward; resets controller state.
+   * With blockStart, the block's x and y are set to checkBlockStart(blockStart)
+   * (control.ts) instead of the keyframe's BLOCK_START_XY; its height and
+   * rotation stay the keyframe's. An invalid start throws and changes nothing.
+   */
+  reset(blockStart?: readonly [number, number]): void;
   /**
    * One 50 Hz control tick: applies the action (documented layout:
    * commanded end-effector delta + binary gripper command), runs IK on a
@@ -209,8 +214,8 @@ export interface PrototypeSession {
   advance(n: number): void;
   /** The clamped xy the controller is currently steering the end effector to. */
   commandedTarget(): Float64Array;
-  /** Resets to home and starts recording a new demo. */
-  startDemo(): void;
+  /** Resets to home, with the block at blockStart if given (see PrototypeScene.reset), and starts recording a new demo. An invalid start throws and changes nothing. */
+  startDemo(blockStart?: readonly [number, number]): void;
   /** Stops recording ('finish'); returns true if a demo with >= 1 tick was kept. */
   finishDemo(): boolean;
   /**
