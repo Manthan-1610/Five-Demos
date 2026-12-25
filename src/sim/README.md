@@ -289,7 +289,7 @@ kinematic pose qpos = (0, 0, 0.05, 1.5, 0, 0.6) puts the `gripperframe` site
 
 ## Prototype API (spike task 2: mouse control)
 
-Everything here is deterministic `src/sim` code (determinism lint applies: no clock, no `Math.random`/`sin`/`atan2`/`**`, sqrt and basic arithmetic only, fixed loop counts and summation order). It is re-exported from `index.ts`. The only Node-only addition is `readPrototypeSceneFiles()` in `nodeAssets.ts`. Numbers quoted below come from the committed `bench/results/prototype.json`, written by `npm run bench:proto -- --check`; its `env` block records the provenance (date, commit, `dirty` flag, Node, OS, CPU, MuJoCo version, command). Only deterministic results (counts, distances, errors, constants, byte sizes, hashes) are quoted here. Timings vary from run to run and are not quoted: read them from the JSON, e.g. the worker-equivalent tick cost is `q3NodeSide.tickCostUs` (median/p95/max µs against `q3NodeSide.tickPeriodUs` = 20,000) and the IK cost per solve is `q1.ik.costPerSolveUs`.
+Everything here is deterministic `src/sim` code (determinism lint applies: no clock, no `Math.random`/`sin`/`atan2`/`**`, sqrt and basic arithmetic only, fixed loop counts and summation order). It is re-exported from `index.ts`. The only Node-only addition is `readPrototypeSceneFiles()` in `nodeAssets.ts`. Unless a section names another source, numbers quoted below come from the committed `bench/results/prototype.json`, written by `npm run bench:proto -- --check`; its `env` block records the provenance (date, commit, `dirty` flag, Node, OS, CPU, MuJoCo version, command). Only deterministic results (counts, distances, errors, constants, byte sizes, hashes) are quoted here. Timings vary from run to run and are not quoted: read them from the JSON, e.g. the worker-equivalent tick cost is `q3NodeSide.tickCostUs` (median/p95/max µs against `q3NodeSide.tickPeriodUs` = 20,000) and the IK cost per solve is `q1.ik.costPerSolveUs`.
 
 ### Modules
 
@@ -299,10 +299,12 @@ Everything here is deterministic `src/sim` code (determinism lint applies: no cl
 | `index.ts` (additions at the end only) | Re-exports all of the below and defines `loadPrototypeScene`, which reuses the private VFS writer of `loadSpikeScene`. |
 | `control.ts` | Heights, gripper values, speeds, rate limit, the reachable region, the clamp, quantisation, the scene layout constants, the success radius, and the check of a block start (`checkBlockStart`). |
 | `ik.ts` | `IkSolver` (damped least squares on a scratch `MjData`), IK constants, actuator limits. |
-| `prototype.ts` | The scene and its 50 Hz controller with the vertical schemes; `checkPrototypeLoad` and `prototypeSceneFromModel` used by `loadPrototypeScene`. |
+| `vertical.ts` | The vertical rule: `VerticalMachine`, `VerticalScheme`, `VERTICAL_SCHEMES`, `DEFAULT_VERTICAL_SCHEME` and `AutoPhase`. No MuJoCo and no physics; it imports only `control.ts`. |
+| `prototype.ts` | The scene and its 50 Hz controller, which drives the height and the jaws with `vertical.ts` and re-exports its names except `VerticalMachine`; `checkPrototypeLoad` and `prototypeSceneFromModel` used by `loadPrototypeScene`. |
 | `rollout.ts` | The rules shared by recording, rollouts and the self-check: the success rule, the grasped rule, the state row, the policy-to-action rule, and the rollout loop `runRollout`. At run time it imports only `control.ts` and `demo.ts`. |
 | `session.ts` | `createPrototypeSession`: input path, fixed-timestep loop, recording, import/export. It ends a demo with the success rule from `rollout.ts`. |
-| `demo.ts` | State/action layout, demo file v1 (`serializeDemoFile`, `parseDemoFile`), `replayDemo`, `demosToDataset`; re-exports `MAX_DEMO_FILE_BYTES` from `prototypeApi.ts`. |
+| `demo.ts` | State/action layout, demo file v1 (`serializeDemoFile`, `parseDemoFile`), `replayDemo`, `demosToDataset`, the normaliser floors `STATE_STD_FLOORS` and `ACTION_STD_FLOORS`; re-exports `MAX_DEMO_FILE_BYTES` from `prototypeApi.ts`. |
+| `training.ts` | The learning pipeline: `classifyDemos`, `cleanDemos`, `measureFit` and `trainOnDemos`. It uses the training loop of `src/core`. |
 | `divergence.ts` | The route-divergence metric and its building blocks. |
 | `scriptedDemos.ts` | The seeded scripted-demo generator and the synthetic 5-demo sets. |
 
@@ -434,7 +436,7 @@ Measured smoothness (`q1.smoothness`, 7,542 ticks of 30 hover-auto demos): the l
 
 ### Vertical behaviour (Q2): `VerticalScheme`
 
-The policy-facing action is planar (dx, dy) + binary gripper in every scheme; no dz.
+The policy-facing action is planar (dx, dy) + binary gripper in every scheme; no dz. The rule lives in `vertical.ts` as the class `VerticalMachine`. That is the only copy: the scene steps it once per tick, and the data cleaning steps it through recorded actions (see "Training on demos" below).
 
 - `"hover-auto"` (**default**): move at `HOVER_Z`. A gripper change to closed runs descend to `GRASP_Z`, close, wait `ACTUATE_TICKS`, lift; a change to open runs descend to `PLACE_Z`, open, wait, lift. **Planar motion and gripper changes are blocked while a sequence runs**: the session records dx = dy = 0 and drops clicks meanwhile, and the scene ignores planar deltas in that time.
 - `"fixed-low"`: always at `GRASP_Z` (ramps down from home at `Z_STEP`); the jaws follow the gripper command at once.
@@ -465,8 +467,71 @@ One row per 50 Hz tick = 4 physics steps. `states[k]` is observed just BEFORE `a
 | 4..6 | `block_x`, `block_y`, `block_z` (block body) | | |
 | 7..8 | `target_x`, `target_y` | | |
 
-- `demosToDataset(demos): Dataset`: `inputs` = state rows, `targets` = action rows, `inputSize` 9, `outputSize` 3, `count` = total ticks, `binaryOutputs` = `[2]`. Passes `validateDataset` (gripper targets are exactly 0 or 1). Throws a RangeError if there are no ticks.
+- `demosToDataset(demos): Dataset`: `inputs` = state rows, `targets` = action rows, `inputSize` 9, `outputSize` 3, `count` = total ticks, `binaryOutputs` = `[2]`. Passes `validateDataset` (gripper targets are exactly 0 or 1). Throws a RangeError if there are no ticks. It gives every tick, unfiltered and without normaliser floors, because the frozen self-check workload depends on it. To learn from demos, use `cleanDemos` or `trainOnDemos` (next section).
 - `RecordedDemo`: `{ actions: number[][], states: number[][], finalStateHash: string, endReason: "finish" | "success" | "cap" }`.
+
+### Training on demos (`training.ts`)
+
+The learning pipeline: demos → clean samples → training on exactly those samples → a fit report. The self-check and `npm run bench` do not use it. Their training is a frozen speed and determinism reference on raw samples, padded to 2,500. The numbers in this section were measured on the four committed demo files, not by `bench:proto`.
+
+**Cleaning.** `classifyDemos(demos, scheme)` gives every tick exactly one kind, decided in this order. It steps a fresh `VerticalMachine` through each demo's recorded actions.
+
+| Kind | Meaning | Sample |
+| --- | --- | --- |
+| `"automatic"` | A sequence already runs before the tick, so the scene ignored the recorded action. In hover-auto that is 48 ticks after a close and 46 after an open. | dropped |
+| `"change"` | The scene accepted a new gripper command, with or without planar motion. | kept |
+| `"moving"` | The recorded dx or dy is not zero. | kept |
+| `"idle"` | Everything else. | dropped |
+
+Idle ticks go everywhere, also in the middle of a demo. A pause just before a click has almost the same state as the click but the label "stand still, gripper unchanged", so it contradicts the sample that matters most. The cost: the policy never sees a sample that says "stand still". What that does in a rollout is untested. Idle means exactly zero motion. A tolerance would change almost nothing: in the four committed files, 4 of 892, 0 of 343, 1 of 277 and 0 of 541 moving ticks are shorter than 0.1 mm (same order as the table below).
+
+`cleanDemos(demos, scheme)` returns `{ dataset, counts, isChange }`. The dataset has one row per kept tick, demos and ticks in order: any count from 1 up, no padding, no repeats. `isChange` marks the rows with a gripper change. The counts for the committed files, all hover-auto (pinned in `test/sim/prototype/cleanDemos.test.ts`):
+
+| File (`bench/prototype/`) | total | automatic | idle | moving | closes | opens | kept |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `founder-2026-12-23` | 2,180 | 470 | 808 | 892 | 5 | 5 | 902 |
+| `founder-2026-12-24` | 1,485 | 470 | 662 | 343 | 5 | 5 | 353 |
+| `sample-same` | 1,034 | 470 | 277 | 277 | 5 | 5 | 287 |
+| `sample-3left2right` | 1,298 | 470 | 277 | 541 | 5 | 5 | 551 |
+
+automatic + idle + moving + closes + opens = total, and moving + closes + opens = kept.
+
+`scheme` is a required argument: pass the one from the demo file. Both functions throw a RangeError that names the demo and tick if a recorded `gripper_closed` differs from what the scheme gives. `cleanDemos` also throws for an empty list and when no sample is left. Cleaning uses today's sequence constants, also for old demo files (D15 in [known issues](../../docs/known-issues.md#when-that-code-is-next-changed)).
+
+**Normaliser floors.** A column that hardly varies in the demos would be scaled up enormously when a rollout moves it. `cleanDemos` therefore sets a smallest standard deviation per column (`Dataset.inputFloors` and `targetFloors`, applied by `fitNormalizer`). With a floor above 0, the normaliser uses the larger of the measured value and the floor, also for a constant column. Without a floor, or with 0, a spread below 1e-6 becomes 1, as before. The values are `STATE_STD_FLOORS` and `ACTION_STD_FLOORS` in `demo.ts`. They were chosen from the geometry, not by trying which fits better.
+
+| Columns | Floor | Why |
+| --- | --- | --- |
+| hand, block and target positions | 0.010 m | After cleaning, `ee_z` spreads only 0.2 to 0.8 mm. On the recorded ticks where the policy would be in control, it is up to 3.1 mm from its mean. Without a floor that is up to 4.0 to 6.4 units, depending on the file; with this one it is at most 0.3. The full 34 mm descent would be 3.4 units, but in hover-auto it happens only while the scene ignores the policy. |
+| `gripper_closed` | 0.25 | A rarely seen jaw state is at most 4 units away. |
+| `dx`, `dy` | 0.0005 m (10% of `MAX_EE_STEP`) | If all demos move along one axis, the other output is constant. It would be scaled by 1 metre, and a tiny network error would become a large move. |
+| gripper command | 0 | A binary output is never normalised. |
+
+In all four files the floors change `ee_z`, `target_x` and `target_y`, and no action column. The trade-off is the target. It is constant today, so moving it by 3 cm later is 3 units, instead of 0.03 without a floor, on an input the network never learned from.
+
+**Training.** `trainOnDemos(demos, scheme, config = DEFAULT_TRAIN_CONFIG, onEpoch?)` runs the whole pipeline and returns `{ policy, counts, fit, epochLoss }`. If `onEpoch` returns `false`, training stops there and the policy so far is reported. Example, run from the repo root:
+
+```ts
+import { readFileSync } from "node:fs";
+import { parseDemoFile, trainOnDemos } from "./src/sim/index.js";
+
+const file = parseDemoFile(readFileSync("bench/prototype/sample-same.demos.json", "utf8"));
+if (!file.ok) throw new Error(file.error);
+const { counts, fit } = trainOnDemos(file.demos, file.scheme);
+console.log(counts.kept, fit.gripper.changes); // 287 { count: 10, wrong: 10, wrongShare: 1 }
+```
+
+The default settings (`src/core/train.ts`) are hidden layers [64, 64], 100 epochs, batch size 64, learning rate 0.002 and seed 1. Training makes ceil(samples / batch size) × epochs weight updates: 500 for the 287 samples of `sample-same`, 900 for `sample-3left2right` and 1,400 for both together (838). The settings were measured on 2,500 raw samples, where that is 4,000 updates, and were not tuned for cleaned demos. Training time has no limit (D17 in [known issues](../../docs/known-issues.md#when-that-code-is-next-changed)).
+
+**Fit report.** `measureFit(dataset, isChange, act)` compares a policy with the samples. `trainOnDemos` returns it as `fit`, measured on the training samples.
+
+- `gripper`: `changes` (= `closes` + `opens`), `closes`, `opens`, `elsewhere` and `overall`, each `{ count, wrong, wrongShare }`. Look at `changes` first: the overall share hides its errors, because changes are rare.
+- `motion`: `{ samples, error, movingSamples, movingError }`. The error is the mean length of predicted minus recorded (dx, dy), as a fraction of `MAX_EE_STEP`. `movingSamples` includes a gripper change that also moves, so it can be larger than `counts.moving`.
+- A share or error over zero samples is the string `"none"`. With no changes, `wrong` is 0 and only the share says `"none"`, so a check must also look at `count` ([E33](../../docs/known-issues.md#e33-the-fit-report-shows-0-wrong-when-the-data-has-no-gripper-change-low)).
+- The change marks must come from the classification. Neighbouring rows cannot show them, because rows are dropped and demos follow each other.
+- It throws if the dataset does not have 9 inputs and 3 outputs, or if a policy output is not finite.
+
+**Result so far.** The policy still misses most gripper changes. Over 15 runs on the scripted sample files (seeds 1 to 5), it is wrong at 168 of 200: 42 of 50 for `sample-same`, 50 of 50 for `sample-3left2right` and 76 of 100 for both together. The overall gripper error is only 1.4% to 3.5% per run. The cause has not been investigated and nothing was tuned. No rollout of these policies was run, so this says nothing about the task itself, and no policy was trained on the founder's files. All runs are in [E30](../../docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
 
 ### Session (`createPrototypeSession(scene)`)
 
@@ -555,7 +620,7 @@ Costs for test budgets are in the JSON, not quoted here because they vary from r
 
 ### Browser import guard (`src/web/main.ts`)
 
-Picked demo files are untrusted. Before the main thread reads a picked file, it compares `File.size` with `MAX_DEMO_FILE_BYTES` (8,000,000) and refuses a larger file with the one-line message `Import failed: file is <size> bytes, more than the limit of 8000000.` (shown in `data-testid="demo-import-error"`, `data-ok="false"`) without reading it or messaging the worker. Files within the limit are read with `File.text()` and sent to the worker, where `parseDemoFile` applies every rule above, the text-length limit included. `MAX_DEMO_FILE_BYTES` is defined in `prototypeApi.ts` (constants and types only, so the main-thread bundle pulls in no sim or MuJoCo code) and re-exported unchanged from `demo.ts`, so `import { MAX_DEMO_FILE_BYTES } from "src/sim/index.js"` (used by `scripts/divergence.ts`) still works. The CLI likewise checks the file's `stat` size before reading it.
+Picked demo files are untrusted. Before the main thread reads a picked file, it compares `File.size` with `MAX_DEMO_FILE_BYTES` (8,000,000) and refuses a larger file with the one-line message `Import failed: file is <size> bytes, more than the limit of 8000000.` (shown in `data-testid="demo-import-error"`, `data-ok="false"`) without reading it or messaging the worker. Files within the limit are read with `File.text()` and sent to the worker, where `parseDemoFile` applies every rule above, the text-length limit included. `MAX_DEMO_FILE_BYTES` is defined in `prototypeApi.ts` (constants and types only, so the main-thread bundle pulls in no sim or MuJoCo code) and re-exported unchanged from `demo.ts`, so `import { MAX_DEMO_FILE_BYTES } from "src/sim/index.js"` (used by the demo-file scripts in `scripts/`) still works. Those scripts likewise check the file's `stat` size before reading it.
 
 ### Commands
 
@@ -565,6 +630,13 @@ npm run bench:proto -- --check      # exit 1 if a gate fails: region reachabilit
                                     #   (4 set kinds), divergence probes, chosen scheme >= 90% success, replay determinism, rate limit
 npm run divergence -- <demos.json>  # prints the JSON report; exit 0. Invalid or missing file: one line on stderr, exit 1.
                                     #   (npm prints its own "> five-demos ..." banner on stdout; use `npm run --silent` for pure JSON)
+npm run train:demos -- <demos.json> [<demos.json> ...] [--seed <integer>]
+                                    # trains one policy on all the demos and prints one JSON document: files, scheme, settings,
+                                    #   counts and fit; exit 0. The policy is not saved. PowerShell: npm.cmd, or the flag is dropped.
+                                    #   One line on stderr, exit 1: bad arguments; a missing, oversized or invalid file; files with
+                                    #   different schemes; a demo that is already in an earlier file; no samples left
 ```
+
+Each export holds every demo of the session, so two exports from one session overlap: pass only the latest one to `train:demos`. The check for repeats finds only exactly equal demos in different files; equal demos inside one file are accepted. Seeds repeat every 2^32. The known limits are E31 (repeat check), E32 (seeds), E34 (a demo without samples is not mentioned) and D16 (a stack trace if the program reading the output closes early) in [known issues](../../docs/known-issues.md#when-that-code-is-next-changed).
 
 Sample files (seed 0, written by the bench): `bench/prototype/sample-same.demos.json` (79,164 B; 0 of 10 pairs divergent) and `bench/prototype/sample-3left2right.demos.json` (101,815 B; 6 of 10, 2 demos outside the largest group).

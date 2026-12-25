@@ -231,7 +231,9 @@ What the sections do:
   an ellipse on the table; 2 s warm-up, then 6 s of frame intervals. The words come
   only from `frameLabel()`: software, masked or automated runs are never a 60 fps verdict.
 - **training**: 9-64-64-3 network, 2,500 samples (`sample-same`, `sample-3left2right`,
-  then the first 168 rows again), 100 epochs. Budget 5 s.
+  then the first 168 rows again), 100 epochs. Budget 5 s. This is a frozen speed and
+  determinism reference on raw, padded samples, not the learning pipeline
+  (`trainOnDemos` in `src/sim/training.ts`).
 - **rollouts**: 20 rollouts of 500 ticks with IK, physics and the policy evaluated every
   tick; first 1 worker, then min(4, `hardwareConcurrency`). Budget 10 s, judged on the
   slower workload. "P" is the trained policy in closed loop. Its 20 rollouts are

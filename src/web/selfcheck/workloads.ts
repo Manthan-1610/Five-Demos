@@ -4,7 +4,9 @@
  * all timing, so the same code runs in a worker and in Node.
  *
  * Training set: every tick of sample-same (1,034) then sample-3left2right
- * (1,298), then the first 168 rows again: exactly 2,500 samples.
+ * (1,298), then the first 168 rows again: exactly 2,500 samples. This is a
+ * frozen speed and determinism reference on raw, padded samples, not the
+ * learning pipeline: learning uses trainOnDemos() in src/sim/training.ts.
  *
  * Rollouts: 20 per workload, TICKS control ticks (10 s) each, with the state
  * observed and the policy evaluated every tick.

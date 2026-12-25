@@ -14,18 +14,13 @@
 import type { MainModule, MjData, MjModel } from "@mujoco/mujoco";
 import { hashFloat64 } from "../core/hash.js";
 import {
-  ACTUATE_TICKS,
   BLOCK_START_XY,
   TARGET_XY,
-  GRASP_Z,
   GRIPPER_CLOSED,
   GRIPPER_OPEN,
   HOME_EE,
-  HOVER_Z,
   MAX_CTRL_STEP,
   MAX_EE_STEP,
-  PLACE_Z,
-  Z_STEP,
   checkBlockStart,
   clampToReachRegion,
 } from "./control.js";
@@ -37,31 +32,14 @@ import {
   type PrototypeScene,
   type VisualGeom,
 } from "./prototypeApi.js";
+import { DEFAULT_VERTICAL_SCHEME, VERTICAL_SCHEMES, VerticalMachine, type AutoPhase, type VerticalScheme } from "./vertical.js";
 
-/**
- * Vertical behaviour (Q2 of spike task 2). The policy-facing action is the
- * same for every scheme: planar delta (dx, dy) + binary gripper.
- * - "hover-auto": the end effector moves at HOVER_Z. A change of the gripper
- *   command to CLOSED runs an automatic descend to GRASP_Z, close, lift; a
- *   change to OPEN runs descend to PLACE_Z, open, lift. Planar motion and
- *   further gripper changes are ignored while a sequence runs.
- * - "fixed-low": the end effector always moves at GRASP_Z (after an initial
- *   ramp down from home); the jaws follow the gripper command at once.
- * - "hover-drop": like "hover-auto" for CLOSE, but OPEN opens the jaws at
- *   hover height at once (the held block's bottom is about 3.3 cm above the table).
- */
-export type VerticalScheme = "hover-auto" | "fixed-low" | "hover-drop";
-export const VERTICAL_SCHEMES: readonly VerticalScheme[] = Object.freeze(["hover-auto", "fixed-low", "hover-drop"]);
-/** The scheme chosen by the Q2 experiment (bench:proto); see src/sim/README.md. */
-export const DEFAULT_VERTICAL_SCHEME: VerticalScheme = "hover-auto";
+export { DEFAULT_VERTICAL_SCHEME, VERTICAL_SCHEMES, type AutoPhase, type VerticalScheme } from "./vertical.js";
 
 /** Names in the prototype scene. */
 export const HOME_KEY_NAME = "home";
 export const TARGET_GEOM_NAME = "target";
 export const PROTOTYPE_BLOCK_NAME = "block";
-
-/** Phase of the automatic vertical sequence. */
-export type AutoPhase = "idle" | "descend" | "actuate" | "lift";
 
 export interface PrototypeSceneOptions {
   /** Vertical behaviour; default DEFAULT_VERTICAL_SCHEME. */
@@ -134,11 +112,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
   private ctrl: Float64Array;
   private cmdX = 0;
   private cmdY = 0;
-  private cmdZ = 0;
-  private desired = 0; // gripper command 0 open / 1 closed
-  private jaw = 0; // jaws commanded 0 open / 1 closed
-  private phase: AutoPhase = "idle";
-  private phaseTicks = 0;
+  private readonly vertical: VerticalMachine; // height, gripper command, jaws, automatic sequence
   private tickCount = 0;
   private ik_: IkResult | null = null;
   private readonly clampOut = new Float64Array(2);
@@ -150,6 +124,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     this.model = model;
     this.data = null;
     this.scheme = scheme;
+    this.vertical = new VerticalMachine(scheme);
     const opt = model.opt;
     try {
       this.timestep = opt.timestep;
@@ -225,11 +200,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     for (let i = 0; i < this.nu; i++) this.ctrl[i] = ctrl[i]!;
     this.cmdX = HOME_EE[0];
     this.cmdY = HOME_EE[1];
-    this.cmdZ = HOME_EE[2];
-    this.desired = this.ctrl[CTRL_GRIPPER]! < 0.5 * (GRIPPER_OPEN + GRIPPER_CLOSED) ? 1 : 0;
-    this.jaw = this.desired;
-    this.phase = "idle";
-    this.phaseTicks = 0;
+    this.vertical.reset(this.ctrl[CTRL_GRIPPER]! < 0.5 * (GRIPPER_OPEN + GRIPPER_CLOSED));
     this.tickCount = 0;
     this.ik_ = null;
   }
@@ -242,66 +213,25 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
     this.resetLive(blockStart);
   }
 
-  /** Starts the sequence for a new gripper command, or applies it at once, by scheme. */
-  private gripperChanged(): void {
-    if (this.scheme === "fixed-low") {
-      this.jaw = this.desired;
-    } else if (this.scheme === "hover-drop" && this.desired === 0) {
-      this.jaw = 0;
-    } else {
-      this.phase = "descend";
-      this.phaseTicks = 0;
-    }
-  }
-
-  /** Advances the vertical state machine by one tick. */
-  private stepVertical(): void {
-    if (this.scheme === "fixed-low") {
-      this.cmdZ = Math.max(GRASP_Z, this.cmdZ - Z_STEP);
-      return;
-    }
-    if (this.phase === "descend") {
-      const low = this.desired === 1 ? GRASP_Z : PLACE_Z;
-      this.cmdZ = Math.max(low, this.cmdZ - Z_STEP);
-      if (this.cmdZ === low) {
-        this.phase = "actuate";
-        this.phaseTicks = 0;
-        this.jaw = this.desired;
-      }
-    } else if (this.phase === "actuate") {
-      this.phaseTicks++;
-      if (this.phaseTicks >= ACTUATE_TICKS) this.phase = "lift";
-    } else if (this.phase === "lift") {
-      this.cmdZ = Math.min(HOVER_Z, this.cmdZ + Z_STEP);
-      if (this.cmdZ === HOVER_Z) this.phase = "idle";
-    }
-  }
-
   tick(action: ArrayLike<number>): void {
     const { model, data } = this.live();
     const ax = action[0];
     const ay = action[1];
-    const ag = action[2];
-    // Sanitise: non-finite deltas count as 0 and are limited to +-MAX_EE_STEP; a
-    // gripper value other than exactly 0 or 1 keeps the current command.
+    // Sanitise: non-finite deltas count as 0 and are limited to +-MAX_EE_STEP. The
+    // vertical machine ignores a gripper value other than exactly 0 or 1.
     const dx = clampFinite(ax === undefined ? 0 : ax, -MAX_EE_STEP, MAX_EE_STEP, 0);
     const dy = clampFinite(ay === undefined ? 0 : ay, -MAX_EE_STEP, MAX_EE_STEP, 0);
-    const g = ag === 1 ? 1 : ag === 0 ? 0 : this.desired;
-    if (this.phase === "idle") {
+    if (!this.vertical.sequenceActive) {
       clampToReachRegion(this.cmdX + dx, this.cmdY + dy, this.clampOut, this.cmdX, this.cmdY);
       this.cmdX = this.clampOut[0]!;
       this.cmdY = this.clampOut[1]!;
-      if (g !== this.desired) {
-        this.desired = g;
-        this.gripperChanged();
-      }
     }
-    this.stepVertical();
+    this.vertical.tick(action[2]);
 
     // IK on the scratch data, warm-started from the current joint TARGETS.
     this.ikTarget[0] = this.cmdX;
     this.ikTarget[1] = this.cmdY;
-    this.ikTarget[2] = this.cmdZ;
+    this.ikTarget[2] = this.vertical.z;
     const res = this.ik.solve(this.ikTarget, this.ctrl);
     this.ik_ = res;
     const ctrl = data.ctrl as Float64Array;
@@ -309,7 +239,7 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
       let want: number;
       if (i < IK_JOINTS) want = res.q[i]!;
       else if (i === CTRL_ROLL) want = WRIST_ROLL_FIXED;
-      else want = this.jaw === 1 ? GRIPPER_CLOSED : GRIPPER_OPEN;
+      else want = this.vertical.jawClosed ? GRIPPER_CLOSED : GRIPPER_OPEN;
       const prev = this.ctrl[i]!;
       const step = clampFinite(want - prev, -MAX_CTRL_STEP, MAX_CTRL_STEP, 0);
       const next = clampFinite(prev + step, this.lo[i]!, this.hi[i]!, prev);
@@ -333,12 +263,12 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
 
   gripperClosed(): boolean {
     this.live();
-    return this.desired === 1;
+    return this.vertical.gripperClosed;
   }
 
   jawClosed(): boolean {
     this.live();
-    return this.jaw === 1;
+    return this.vertical.jawClosed;
   }
 
   blockPosition(): Float64Array {
@@ -370,15 +300,15 @@ class MujocoPrototypeScene implements PrototypeSceneExt {
 
   commandedPosition(): Float64Array {
     this.live();
-    return Float64Array.of(this.cmdX, this.cmdY, this.cmdZ);
+    return Float64Array.of(this.cmdX, this.cmdY, this.vertical.z);
   }
 
   autoSequenceActive(): boolean {
-    return this.phase !== "idle";
+    return this.vertical.sequenceActive;
   }
 
   autoPhase(): AutoPhase {
-    return this.phase;
+    return this.vertical.phase;
   }
 
   ctrlTargets(): Float64Array {

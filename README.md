@@ -6,18 +6,18 @@ Five Demos will be a free browser playground for robot imitation learning. You s
 
 The lesson it is designed to teach: a robot that copies a few perfect examples works only near the places you showed it. Move the block a few centimetres and it falls apart. Spread-out and slightly messy demonstrations should fix that. This has not been shown on the real physics task yet. In a toy version of the task, success fell as the block moved away from the demonstrated starts, but slightly messy (noisy) demos did not help, and spread-out demos were not tested. See [the toy results](#what-the-toy-task-showed).
 
-> **Status: week-1 spike.** This repo currently holds the training core, the physics-engine spike (MuJoCo running in Node and in browsers) and a minimal browser prototype from spike task 2: drive the SO-101 gripper with the mouse or keyboard, record, export and import demos, and get an in-page route-divergence report. A browser self-check page from spike task 4 checks determinism and speed; its golden values match in Chromium, Firefox and Playwright's WebKit (not Safari). The prototype is not the MVP UI: there is no training, success heatmap or share link yet.
+> **Status: week-1 spike.** This repo currently holds the training core, the physics-engine spike (MuJoCo running in Node and in browsers) and a minimal browser prototype from spike task 2: drive the SO-101 gripper with the mouse or keyboard, record, export and import demos, and get an in-page route-divergence report. A browser self-check page from spike task 4 checks determinism and speed; its golden values match in Chromium, Firefox and Playwright's WebKit (not Safari). The prototype is not the MVP UI: it has no training, success heatmap or share link yet. Training on exported demos is a Node command for now, [`npm run train:demos`](#commands). It reports how well the policy fits the demos, not whether it can do the task.
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
 | `src/core/` | The deterministic training core: seeded random numbers, a small neural network (MLP), the Adam optimiser and the training loop. Plain TypeScript, no dependencies. |
-| `test/` | Unit tests, including a gradient check, determinism tests and golden hashes. |
+| `test/` | Unit tests, including a gradient check, determinism tests, golden hashes, the normaliser floors and the default training settings. |
 | `test/fixtures/planarTask.ts` | A toy 2D pick-and-place task without physics. Its state is a simplified 7 numbers, not the real 9-number state of `src/sim/demo.ts`. The training-core tests, `npm run lesson` and the self-check page use it. |
-| `bench/train.bench.ts` | The training-time benchmark. It times the real 9-input demo training on the scripted sample demos, the same workload as the browser self-check, and fails if that workload changes. |
+| `bench/train.bench.ts` | The training-time benchmark. It times the real 9-input demo training on the scripted sample demos, the same workload as the browser self-check, and fails if that workload changes. It is a frozen speed and determinism reference on raw, padded samples, not the learning pipeline (`src/sim/training.ts`). |
 | `src/sim/` | A deterministic, platform-neutral wrapper around the official `@mujoco/mujoco` WebAssembly build. It loads the spike scene in two variants: `"web"` (the default) and `"original"`. `nodeAssets.ts` is the Node-only file loading; it gunzips the web model's `.gz` files before handing decoded bytes to `index.ts`. See [src/sim/README.md](src/sim/README.md). |
-| `src/sim/` (task 2 modules) | The prototype's deterministic simulation side: `prototype.ts` (scene and 50 Hz controller), `ik.ts` (damped least-squares IK on a scratch `MjData`), `control.ts` (constants, reachable region, cursor clamp and the check of a block start), `rollout.ts` (success rule, state row, policy-to-action rule, rollout loop), `session.ts` (fixed-timestep loop, recording, ending a demo on success), `demo.ts` (state/action layout, demo file v1, replay, `demosToDataset`), `divergence.ts` (route-divergence metric) and `scriptedDemos.ts` (seeded scripted demos). See "Prototype API" in [src/sim/README.md](src/sim/README.md). |
+| `src/sim/` (task 2 modules) | The prototype's deterministic simulation side: `prototype.ts` (scene and 50 Hz controller), `vertical.ts` (the vertical rule: when a gripper command is accepted, and the automatic sequence it starts), `ik.ts` (damped least-squares IK on a scratch `MjData`), `control.ts` (constants, reachable region, cursor clamp and the check of a block start), `rollout.ts` (success rule, state row, policy-to-action rule, rollout loop), `session.ts` (fixed-timestep loop, recording, ending a demo on success), `demo.ts` (state/action layout, demo file v1, replay, `demosToDataset`, normaliser floors), `training.ts` (the learning pipeline: cleans demos, trains on the kept samples and reports the fit), `divergence.ts` (route-divergence metric) and `scriptedDemos.ts` (seeded scripted demos). See "Prototype API" in [src/sim/README.md](src/sim/README.md). |
 | `src/web/` | The browser app. The main thread renders with Three.js and handles mouse and keyboard input; a module Web Worker runs MuJoCo, IK, recording and replay, and gunzips the `.gz` meshes with `DecompressionStream`. It exposes the read-only `window.__fiveDemos` test hook. See [src/web/README.md](src/web/README.md). |
 | `selfcheck.html`, `src/web/selfcheck/` | The browser self-check page (spike task 4). In the browser that opens it, it recomputes 32 golden values in a Web Worker and measures load, frame rate, training and rollout times, then offers the report as JSON. |
 | `index.html`, `vite.config.ts` | The prototype's page shell (control strip, canvas, divergence report) and the Vite build of both pages, with a relative base so `dist/` works from any sub-path. |
@@ -25,9 +25,9 @@ The lesson it is designed to teach: a robot that copies a few perfect examples w
 | `licenses/` | Licence texts of the software inside `mujoco.wasm`, byte-identical to upstream. The build ships them. |
 | `public/` | `NOTICE`, copied into the build, listing the third-party software in the web build and where each licence text is. |
 | `assets/scenes/so101_prototype_web.xml` | The prototype scene: the web model, table and 3 cm block (moved to (0.21, 0)), plus a visual-only target marker and a `home` keyframe. |
-| `scripts/divergence.ts`, `scripts/route-shapes.ts` | The `npm run divergence` CLI, which validates an exported demo file and prints its route-divergence report, and `npm run route-shapes`, which replays each demo and reports how its approach and carry paths bend. |
-| `test/sim/prototype/` | Prototype tests: IK, recorder layout, replay determinism, the replay guard, block starts, the shared rollout and success rule, scripted plans and demos from other starts, hostile demo files, the divergence metric and its CLI. |
-| `test/web/` | Self-check and delivery tests: the expected values and the rollout workloads P and C recomputed in Node, the report validators, the committed `browsers.json`, the first-load file list, `check:delivery`, policy sanity on the scripted sample demos (`demoPolicy.test.ts`: how well the policy fits the demos, not whether it can do the task), the third-party licence texts, and a check that `src/core` and `src/sim` call only exactly defined `Math` functions and `mujoco.wasm` imports none. |
+| `scripts/divergence.ts`, `scripts/route-shapes.ts`, `scripts/train-demos.ts` | The `npm run divergence` CLI, which validates an exported demo file and prints its route-divergence report; `npm run route-shapes`, which replays each demo and reports how its approach and carry paths bend; and `npm run train:demos`, which trains a policy on exported demos and reports how well it fits them. |
+| `test/sim/prototype/` | Prototype tests: IK, recorder layout, replay determinism, the replay guard, block starts, the shared rollout and success rule, scripted plans and demos from other starts, hostile demo files, the divergence metric and its CLI, the vertical rule, the classification and cleaning of ticks, the fit report, and the training pipeline and its CLI. |
+| `test/web/` | Self-check and delivery tests: the expected values and the rollout workloads P and C recomputed in Node, the report validators, the committed `browsers.json`, the first-load file list, `check:delivery`, policy sanity on the frozen training workload (`demoPolicy.test.ts`: how well the policy fits the scripted sample demos, not whether it can do the task), the third-party licence texts, and a check that `src/core` and `src/sim` call only exactly defined `Math` functions and `mujoco.wasm` imports none. |
 | `e2e/`, `playwright.config.ts` | Playwright end-to-end tests. `npm run e2e` runs all of them in Chromium. `npm run e2e:browsers` runs `prototype.e2e.ts` (the whole prototype suite) and `selfcheck.e2e.ts` in Firefox and WebKit. `fullReport.e2e.ts`, `import.e2e.ts` and `divergenceProbes.e2e.ts` run in Chromium only. Not part of `npm test`. |
 | `bench/prototype.bench.ts`, `bench/web-size.ts`, `bench/frames.ts` | Task-2 measurements: IK, reachability, vertical schemes, tick cost and divergence validation; the size of the web build; headless frame timing and input latency. |
 | `bench/browsers.ts`, `bench/web/` | Task-4 measurements: runs the self-check page headless in Chromium, Firefox and WebKit. `bench/web/` holds helpers shared by the web benches and the two scripts below. |
@@ -56,7 +56,8 @@ npm test            # unit tests
 npm run lint        # includes the determinism lint rules for src/core and src/sim
 npm run typecheck
 npm run bench       # time the real 9-input demo training (scripted sample demos); exits 1 if the workload drifts;
-                    #   add -- --check to also exit 1 if the median is more than 20% over 5 s
+                    #   add -- --check to also exit 1 if the median is more than 20% over 5 s.
+                    #   A frozen speed and determinism reference, not the learning pipeline (train:demos below)
 npm run bench:sim   # physics spike on the web model: size, speed and memory as JSON (about 25 s)
                     #   -- --check       exit 1 if the speed rule fails or engine + model wire bytes exceed 5,000,000
                     #   -- --check-size  the size gate only
@@ -78,6 +79,11 @@ npm run divergence -- <demos.json>
                     #   an invalid file prints one line and exits 1 (`npm run --silent` for pure JSON)
 npm run route-shapes -- <demos.json>
                     # replay each demo and report how its approach and carry paths bend, plus per-phase pair distances
+npm run train:demos -- <demos.json> [<demos.json> ...] [--seed <integer>]
+                    # clean the demos, train one policy on all of them and print the counts and the fit as JSON
+                    #   (not a test of the task; the policy is not saved). Pass only the latest export of a session:
+                    #   a demo that is already in an earlier file is refused. Bad arguments or files print one line
+                    #   and exit 1 (`npm run --silent` for pure JSON)
 npm run bench:proto # IK, reachability, vertical schemes, tick cost and divergence validation
                     #   -> bench/results/prototype.json; add -- --check to exit 1 if a gate fails
 npm run size:web    # after build: raw and wire bytes of every file in dist/ -> bench/results/web-size.json;
@@ -107,7 +113,7 @@ npm run check:delivery -- <url>
 npm run compare:arm     # redraw docs/spike/images/ and print the folded-face count; add -- --out <dir> to write elsewhere
 ```
 
-In Windows PowerShell, `npm run <script> -- --flag` drops the flags without a warning, so a command meant for `--goldens-only` or `--check` can run without it. Use `npm.cmd run <script> -- --flag` there.
+In Windows PowerShell, `npm run <script> -- --flag` drops the flags without a warning, so a command meant for `--goldens-only` or `--check` can run without it. `--seed 2` loses the flag but keeps the 2, which `train:demos` then takes for a file name. Use `npm.cmd run <script> -- --flag` there.
 
 ## Why determinism matters
 
@@ -192,7 +198,7 @@ See [docs/spike/task4-browsers.md](docs/spike/task4-browsers.md) for the full an
 
 ### Speed
 
-Measured on 2026-12-24 on a Windows 11 laptop (Intel Core i7-11800H) in Node 22.17.1, with `npm run bench`: 5 training runs on the 10 scripted sample demos (2,332 samples, padded to 2,500 by repeating the first rows). A background utility was running, so the machine was not idle.
+Measured on 2026-12-24 on a Windows 11 laptop (Intel Core i7-11800H) in Node 22.17.1, with `npm run bench`: 5 training runs on the 10 scripted sample demos (2,332 samples, padded to 2,500 by repeating the first rows). This workload is a frozen speed and determinism reference, not the learning pipeline. A background utility was running, so the machine was not idle.
 
 | Measure | Result | Design-doc budget |
 | --- | --- | --- |
@@ -215,7 +221,7 @@ These numbers come from a toy 2D pick-and-place task, not the real physics simul
 | Moved 3 cm along the approach (±y) | 4/25, 7/25 | 0/25 | 1/25, 6/25 |
 | Moved 6 cm (+x, −y) | 4/25, 0/25 | 0/25 | 2/25, 0/25 |
 
-**1. The gripper command needs its own loss.** The first version predicted the gripper command (open or closed) with the same squared-error loss as the motion. A demo contains the toggle as one rare step, and squared error smoothed it into a slow ramp. The policy only "decided" to close after it had already passed the block, so it never picked the block up: 0 of 25. Treating the gripper as a yes/no output with a logistic loss fixed it. Mouse demos will contain the same one-click toggles, so the real task probably needs this loss too. There it has not been enough so far: a policy trained with it on the scripted sample demos is still wrong at all 20 ticks where the gripper command changes.
+**1. The gripper command needs its own loss.** The first version predicted the gripper command (open or closed) with the same squared-error loss as the motion. A demo contains the toggle as one rare step, and squared error smoothed it into a slow ramp. The policy only "decided" to close after it had already passed the block, so it never picked the block up: 0 of 25. Treating the gripper as a yes/no output with a logistic loss fixed it. Mouse demos will contain the same one-click toggles, so the real task probably needs this loss too. There it has not been enough so far. In the frozen self-check workload, on raw samples, a policy trained with it on the scripted sample demos is still wrong at all 20 ticks where the gripper command changes. On cleaned samples, without the automatic and idle ticks, the policy is wrong at 168 of 200 gripper changes over 15 runs (each sample file alone and both together, seeds 1 to 5). Both numbers are fits on the training samples, not tests of the task, and they are not a fair comparison: samples, seeds and the number of weight updates differ. The cause has not been investigated; see [E30](docs/known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
 
 **2. Distribution shift shows up, and its direction matters.** Success falls as the block moves away from where it was demonstrated. Moving it 3 cm along the approach direction hurts far more than moving it 3 cm sideways. The success heatmap should make that visible, which is promising for the lesson.
 

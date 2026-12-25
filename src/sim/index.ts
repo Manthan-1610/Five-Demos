@@ -399,10 +399,12 @@ import {
 export * from "./prototypeApi.js";
 export * from "./control.js";
 export * from "./ik.js";
+export * from "./vertical.js";
 export * from "./prototype.js";
 export * from "./rollout.js";
 export * from "./session.js";
 export * from "./demo.js";
+export * from "./training.js";
 export * from "./divergence.js";
 export * from "./scriptedDemos.js";
 

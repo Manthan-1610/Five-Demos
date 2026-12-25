@@ -61,7 +61,9 @@ jobs:
       - run: npm ci
       # Times the real 9-input demo training, the same workload as the browser
       # self-check. The training data is the scripted sample demos, not demos
-      # recorded by a person. The job fails if that workload drifts (input size,
+      # recorded by a person. This is the frozen speed and determinism reference on
+      # raw, padded samples, not the learning pipeline (trainOnDemos in
+      # src/sim/training.ts). The job fails if that workload drifts (input size,
       # sample count or weight hash). The time is report-only until the shared
       # runner's speed is calibrated against the budget; then switch to
       # `npm run bench -- --check` (also fails at budget + 20%).

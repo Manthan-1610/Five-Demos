@@ -22,6 +22,7 @@
     "e2e": "npm run build && playwright test --project=chromium",
     "e2e:browsers": "npm run build && playwright test --project=firefox --project=webkit",
     "divergence": "tsx scripts/divergence.ts",
+    "train:demos": "tsx scripts/train-demos.ts",
     "route-shapes": "tsx scripts/route-shapes.ts",
     "bench:proto": "tsx bench/prototype.bench.ts",
     "size:web": "tsx bench/web-size.ts",

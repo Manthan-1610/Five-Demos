@@ -1,7 +1,7 @@
 import { Adam } from "./adam.js";
 import { sampleLossAndGrad } from "./loss.js";
 import { Mlp } from "./mlp.js";
-import { fitNormalizer, normalizeRows, type Normalizer } from "./normalize.js";
+import { checkFloors, fitNormalizer, normalizeRows, type Normalizer } from "./normalize.js";
 import type { PolicyData } from "./policy.js";
 import { Rng } from "./rng.js";
 
@@ -18,6 +18,13 @@ export interface Dataset {
    * probability for them. All other outputs are continuous.
    */
   binaryOutputs?: readonly number[];
+  /**
+   * Smallest standard deviation the normalizer may use, per input column (see
+   * fitNormalizer). They describe the data, in its own units. Absent or 0: no floor.
+   */
+  inputFloors?: readonly number[];
+  /** The same per output column. Binary outputs stay un-normalized whatever their floor says. */
+  targetFloors?: readonly number[];
 }
 
 export interface TrainConfig {
@@ -29,11 +36,17 @@ export interface TrainConfig {
   seed: number;
 }
 
+/**
+ * Default training settings. Training makes ceil(samples / batchSize) x epochs
+ * weight updates. The settings were measured on about 2,500 raw samples, where
+ * 100 epochs are 4,000 updates. They were not tuned for cleaned demos
+ * (src/sim/training.ts), which have fewer samples and so get far fewer updates.
+ */
 export const DEFAULT_TRAIN_CONFIG: Readonly<TrainConfig> = {
   hidden: [64, 64],
-  epochs: 30,
+  epochs: 100,
   batchSize: 64,
-  learningRate: 1e-3,
+  learningRate: 0.002,
   seed: 1,
 };
 
@@ -73,6 +86,8 @@ export function validateDataset(d: Dataset): void {
     }
   }
   if (new Set(binary).size !== binary.length) throw new RangeError("dataset: duplicate binary output index");
+  if (d.inputFloors !== undefined) checkFloors(d.inputFloors, d.inputSize, "dataset: inputFloors");
+  if (d.targetFloors !== undefined) checkFloors(d.targetFloors, d.outputSize, "dataset: targetFloors");
 }
 
 export function validateTrainConfig(cfg: TrainConfig): void {
@@ -122,9 +137,9 @@ export class Trainer {
     this.n = n;
     this.inDim = inDim;
     this.outDim = outDim;
-    this.input = fitNormalizer(data.inputs, n, inDim);
+    this.input = fitNormalizer(data.inputs, n, inDim, data.inputFloors);
     this.binary = Array.from({ length: outDim }, (_, k) => (data.binaryOutputs ?? []).includes(k));
-    this.output = fitNormalizer(data.targets, n, outDim);
+    this.output = fitNormalizer(data.targets, n, outDim, data.targetFloors);
     // Binary outputs are logits, so they are left un-normalized.
     for (let k = 0; k < outDim; k++) {
       if (this.binary[k]) {

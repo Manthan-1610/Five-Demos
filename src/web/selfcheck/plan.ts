@@ -12,6 +12,12 @@ export type DemoFileName = (typeof DEMO_FILE_NAMES)[number];
 /** The demo files used for training and workload C, in order. The founder's file is never trained on. */
 export const SAMPLE_FILE_NAMES = ["sample-same", "sample-3left2right"] as const;
 
+/**
+ * Frozen speed and determinism reference: raw samples, idle and automatic ticks
+ * included, padded to a fixed count. It is not the learning pipeline; learning
+ * uses trainOnDemos() in src/sim/training.ts. Changing either constant changes
+ * the expected hashes (expected.ts).
+ */
 export const TRAINING_SAMPLES = 2_500;
 export const DEMO_TRAIN: Readonly<TrainConfig> = { hidden: [64, 64], epochs: 100, batchSize: 64, learningRate: 2e-3, seed: 11 };
 

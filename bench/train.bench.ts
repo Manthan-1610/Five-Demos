@@ -10,6 +10,9 @@
  * one trainDemoPolicy() call, which includes hashing the trained weights, as on
  * the self-check page.
  *
+ * This is a frozen speed and determinism reference on raw, padded samples, not
+ * the learning pipeline: learning uses trainOnDemos() in src/sim/training.ts.
+ *
  * Usage: npm run bench            the time is report-only
  *        npm run bench -- --check also exit 1 if the median exceeds budget + 20%
  *

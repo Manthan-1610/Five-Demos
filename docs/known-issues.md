@@ -1,20 +1,20 @@
 # Known issues
 
-Open bugs, hidden edge cases and architectural debt. The first list comes from a one-time audit of the code at commit `3b22fa9` (2026-12-24). After that, reviews check only what a change adds, updates or deletes, and add what they find here.
+Open bugs, hidden edge cases and architectural debt. The list began with a one-time audit of the code at commit `3b22fa9` (2026-12-24). Since then, reviews check only what a change adds, updates or deletes, and add what they find here.
 
-**How to use this file.** Remove an entry in the commit that fixes it. When you remove an entry, search the whole repo for its number. Code comments point to D1, E2, E3, E26, D6 and D8, and `src/sim/README.md` links to several entries. Do not report an entry again as new. `E` is an edge case and `D` is architectural debt. Unless an entry says otherwise, it was reproduced or confirmed by a second reviewer who tried to disprove it.
+**How to use this file.** Remove an entry in the commit that fixes it. When you remove an entry, search the whole repo for its number. Code comments point to D1, D6, E2, E3 and E26, and `src/sim/README.md` links to several entries. Do not report an entry again as new. `E` is an edge case and `D` is architectural debt. Unless an entry says otherwise, it was reproduced or confirmed by a second reviewer who tried to disprove it.
 
 | When to fix | Entries |
 | --- | --- |
-| [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, E23, D1, D2, D8, D9, D14 |
+| [Before week-2 learning work](#before-week-2-learning-work) | E2, E3, E6, E30, E33, D1, D14 |
 | [Before the first deploy](#before-the-first-deploy) | E10, E11, E12, E13, D4 |
-| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, E21, E22, E24 to E29, D5, D6, D7, D10 to D13 |
+| [When that code is next changed](#when-that-code-is-next-changed) | E14 to E19, E21, E22, E24 to E29, E31, E32, E34, D5, D6, D7, D11 to D13, D15 to D17 |
 
 Work that is missing rather than broken is under [Not built or still open from week 1](#not-built-or-still-open-from-week-1).
 
 ## Before week-2 learning work
 
-E2, E3 and D1 belong together: they are what is left of the varied-block-start work. `src/sim` can already start the block anywhere in the reach region that is at least 3 cm from the target centre (`checkBlockStart` in `src/sim/control.ts`). The app still uses only the default start, (0.21, 0). Fix D14 before the app offers other starts. Settle E23 and D9 when the new demo data is made.
+E2, E3 and D1 belong together: they are what is left of the varied-block-start work. `src/sim` can already start the block anywhere in the reach region that is at least 3 cm from the target centre (`checkBlockStart` in `src/sim/control.ts`). The app still uses only the default start, (0.21, 0). Fix D14 before the app offers other starts. The two scripted sample files and the 2,500-sample training belong to the frozen self-check, so new demo data needs new files. That workload stops with an error if the two files together grow past 2,500 ticks (today 2,332).
 
 ### E2. Grasping is less reliable towards the sides (high)
 - **Where:** `WRIST_ROLL_FIXED` in `src/sim/ik.ts`, used in `src/sim/prototype.ts`.
@@ -55,17 +55,58 @@ E2, E3 and D1 belong together: they are what is left of the varied-block-start w
 - **Effect:** the arm runs at full speed to the corner (0.16, 0.14) and those moves become training data. Demos that succeed end by themselves and are not affected. The same problem at the start of a demo is already fixed.
 - **Fix (needs design):** ignoring far cursor positions is not enough. In a simulation it cut the swing only from 21 to 19 cm, because the arm still follows the pointer to the edge. Let the player finish from the keyboard without leaving the scene, and hold the arm where it is once the cursor is far outside the region. Two tests in `steeringGate.test.ts` and the steering-gate text in `src/sim/README.md` require today's clamping and must change too.
 
-### E23. The trained policy misses every grasp and release (medium)
-- **Where:** `trainDemoPolicy` in `src/web/selfcheck/workloads.ts`, with samples from `demosToDataset` in `src/sim/demo.ts`. This is the policy the self-check page, the training benchmark and `test/web/demoPolicy.test.ts` train.
-- **Trigger:** judging a policy by its average gripper error, or using this training setup for the learning work.
-- **Effect:** in the 10 scripted sample demos, the recorded gripper command changes 20 times in 2,332 ticks. The policy is wrong at all 20 and nowhere else. The average error hides this. It is only 0.88% of the 2,500 padded training samples (these 20 plus 2 in the repeated rows), and a rule that repeats the previous command scores the same. It fits the 20 speed-test rollouts that never lifted the block, but it is not proven to be the only cause.
-- **Fix:** decide it together with masking or trimming the demo samples. Measure errors at command changes separately from the average.
+### E30. The policy still misses most gripper changes on cleaned demos (medium)
+- **Where:** `trainOnDemos` in `src/sim/training.ts` with `DEFAULT_TRAIN_CONFIG` from `src/core/train.ts`. This is what `npm run train:demos` runs.
+- **Trigger:** training on the scripted sample demos with the default settings: 100 epochs, learning rate 0.002, batch 64.
+- **Effect:** the policy gives the wrong gripper command at most of the ticks where the recorded command changes. The average hides this: the overall gripper error is only 1.4% to 3.5% per run. Read the errors at closes and opens in the fit report, not the overall share.
+- **Evidence (2026-12-25):** 15 runs, seeds 1 to 5 on each of three training sets. 168 of 200 gripper changes are wrong, and no run gets all of its changes right. The 200 are the same 20 recorded changes, each scored in 10 runs.
+
+| Training set | Samples | Weight updates | Gripper changes wrong, 5 seeds together |
+| --- | ---: | ---: | ---: |
+| `sample-same` | 287 | 500 | 42 of 50 |
+| `sample-3left2right` | 551 | 900 | 50 of 50 |
+| both files | 838 | 1,400 | 76 of 100 |
+
+Each run on its own. The motion error is a fraction of the largest step, 5 mm.
+
+| Training set | Seed | Closes wrong | Opens wrong | Wrong elsewhere | Motion error, moving samples | Motion error, all samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sample-same` | 1 | 5 of 5 | 5 of 5 | 0 of 277 | 0.1153 | 0.1201 |
+| `sample-same` | 2 | 2 of 5 | 5 of 5 | 2 of 277 | 0.1265 | 0.1311 |
+| `sample-same` | 3 | 3 of 5 | 4 of 5 | 1 of 277 | 0.1165 | 0.1202 |
+| `sample-same` | 4 | 5 of 5 | 5 of 5 | 0 of 277 | 0.1202 | 0.1239 |
+| `sample-same` | 5 | 4 of 5 | 4 of 5 | 1 of 277 | 0.1139 | 0.1174 |
+| `sample-3left2right` | 1 | 5 of 5 | 5 of 5 | 0 of 541 | 0.0970 | 0.0988 |
+| `sample-3left2right` | 2 | 5 of 5 | 5 of 5 | 0 of 541 | 0.0924 | 0.0935 |
+| `sample-3left2right` | 3 | 5 of 5 | 5 of 5 | 0 of 541 | 0.0880 | 0.0895 |
+| `sample-3left2right` | 4 | 5 of 5 | 5 of 5 | 0 of 541 | 0.0841 | 0.0853 |
+| `sample-3left2right` | 5 | 5 of 5 | 5 of 5 | 0 of 541 | 0.0886 | 0.0900 |
+| both files | 1 | 10 of 10 | 6 of 10 | 0 of 818 | 0.1123 | 0.1149 |
+| both files | 2 | 5 of 10 | 5 of 10 | 2 of 818 | 0.1109 | 0.1129 |
+| both files | 3 | 10 of 10 | 4 of 10 | 2 of 818 | 0.1065 | 0.1081 |
+| both files | 4 | 10 of 10 | 10 of 10 | 0 of 818 | 0.1116 | 0.1129 |
+| both files | 5 | 10 of 10 | 6 of 10 | 0 of 818 | 0.1216 | 0.1229 |
+
+- **Limits of this evidence:**
+  - The fit is measured on the training samples. No policy from these runs has been run on the task, so this says nothing about task success.
+  - The cause was not investigated. The settings were measured on about 2,500 raw samples, where 100 epochs are 4,000 weight updates. Whether the lower number of updates matters was not tested.
+  - Nothing was trained on the founder's two files. With the same settings they would get 1,500 updates (902 samples) and 600 (353), by the formula ceil(samples / 64) x 100.
+  - The cleaned data has no "stand still" samples, so the policy never learns to hold its position, for example after a release. How it behaves there is untested.
+  - The frozen self-check training, on 2,500 raw, padded samples with seed 11, is also wrong at every gripper change (22 of 22) and at 0 of the other 2,478 samples. Do not compare the two directly: the seed, the number of samples and the number of updates all differ.
+- **Fix:** open. Nothing was tuned. The possible next steps are listed in the design doc and belong to the later week-2 learning work.
+
+### E33. The fit report shows 0 wrong when the data has no gripper change (low)
+- **Where:** `measureFit` in `src/sim/training.ts`, the `gripper` part of `FitReport`.
+- **Trigger:** demos without a close or an open, and a check that reads only the number of wrong changes.
+- **Effect:** `wrong` is 0 and only the share says "none". A check for `wrong === 0` alone would pass although nothing was tested.
+- **Evidence:** a demo with one sample gives count 0, wrong 0 and share "none".
+- **Fix:** the coming learning gate must also require a count above 0, for closes and for opens.
 
 ### D1. Demos from other starts import but do not replay (medium)
 - **Where:** `replayDemo` in `src/sim/demo.ts` and the code that reads demos; `undoDemo` in `src/sim/session.ts`; `src/web/worker.ts`.
 - **Trigger:** a demo whose first state row has the block anywhere but the default start (0.21, 0). Scripts can make one. The app cannot record one, but it can import one.
 - **Effect:** code that reads demos treats such a demo in different ways.
-  - `importDemos` and `demosToDataset` accept it.
+  - `importDemos`, `demosToDataset` and `cleanDemos` accept it.
   - `replayDemo` throws a clear error, before it touches the scene.
   - `scripts/route-shapes.ts` gives no report for a file that contains one: one line on stderr and exit code 1.
   - Self-check workload C would replay it from the default start and report `demoHashMatches` false. Its committed demos all start at the default, so this does not happen today.
@@ -74,23 +115,6 @@ E2, E3 and D1 belong together: they are what is left of the varied-block-start w
 - **Missing in the app:** there is no control or worker message for choosing a start. When one is built:
   - Answer a refused start as a normal reply. The worker treats every exception as fatal, so a refused start would stop the app.
   - Clamp slightly inside the region. A point from `clampToReachRegion` can round to just outside it and is then refused as a start. This happened to 50,953 of 101,665 points that were clamped radially (seed 7), each by under 0.7 micrometres. The script is not in the repo.
-
-### D2. The default training settings are not the measured ones (medium)
-- **Where:** `DEFAULT_TRAIN_CONFIG` in `src/core/train.ts`.
-- **Effect:** the default is 30 epochs at learning rate 0.001. The training benchmarks and the reference policy trained on demos use 100 epochs at 0.002. A training screen built on the default would train a weaker policy with no warning. In a rough probe, the default succeeded on 4 to 7 of 36 starts and the measured settings on 9 to 12.
-- **Fix:** make the measured values the default. Leave `DEMO_TRAIN` and `TOY_TRAIN` as fixed literals, because reference hashes depend on them.
-
-### D8. Normalizer floors are not set (low)
-- **Where:** `MIN_STD` in `src/core/normalize.ts`, 1e-6 for every number in the state.
-- **Trigger:** training data in which a state number barely varies, for example masked and trimmed samples, or slightly varied starts or targets.
-- **Effect:** when evaluation moves that number further than the demos did, it is scaled up enormously. This is reasoned; no failure was reproduced. It has no effect on today's data: in the padded sample training set the smallest spread that is not constant is 12.7 mm (`ee_z`), and the two target coordinates are constant, which the code already handles. Masking would change that. With only the moving samples and the gripper changes kept, the spread of `ee_z` in the same demos falls to 0.25 mm, while an automatic grasp moves the gripper down by 34 mm. That may not matter in practice: the scene ignores the policy during the automatic motion, and in the audit's rough probe, holding the narrow numbers constant did not raise success.
-- **Fix:** add a floor per number in physical units, for example 1 mm for positions, as the code comment suggests. Check that every golden hash stays the same.
-
-### D9. The training set has a fixed size of 2,500 samples (medium)
-- **Where:** `TRAINING_SAMPLES` in `src/web/selfcheck/plan.ts` and `padDataset` in `src/web/selfcheck/workloads.ts`.
-- **Trigger:** new sample demos, for example for varied block starts. Today's files hold 2,332 ticks.
-- **Effect:** with 169 more ticks, the benchmark, the self-check page and the tests that train on the demos all stop with an error. With fewer, the missing rows are filled by repeating the start of the first demo (168 of its 198 ticks today), which gives that block start extra weight.
-- **Fix:** choose the sample count together with the new demo files. Do not compare ways of demonstrating on padded data.
 
 ### D14. The route report flags demos only because they started in different places (medium)
 - **Where:** `THRESHOLD_M` and `ENDPOINT_TOLERANCE_M` in `src/sim/divergence.ts`.
@@ -108,12 +132,12 @@ All five are low severity.
 | **E10.** `index.html` | If the main script fails to load, the page shows enabled buttons that do nothing, and no message. | Put the disabled state and "Loading..." in the HTML, with a small inline script that reports a failed start. |
 | **E11.** `scripts/check-delivery.ts` | The post-deploy check looks for missing files and size, not content. It passed with 6 of 24 files altered or emptied. | Compare each downloaded file, after undoing HTTP compression, with the same file in `dist/`. |
 | **E12.** `src/web/worker.ts`, `src/sim/session.ts` | Recording continues while the window is minimized, so an idle demo is kept after 60 s. | Pause while the page is hidden. Do not keep a demo that ended at the time limit without asking. |
-| **E13.** `validateTrainConfig` in `src/core/train.ts` | Training accepts sizes that the finished policy is then refused for, for example a layer of 1,025 units. Nothing reaches this yet; share links would. | Apply the policy's limits before training, cap epochs and learning rate, and stop if the loss is not a number. |
+| **E13.** `validateTrainConfig` in `src/core/train.ts`, `trainOnDemos` in `src/sim/training.ts` | Training accepts settings that the finished policy is then refused for. A layer of 1,025 units or a learning rate of 1e300 trains completely and fails only at the end. `trainOnDemos` is a second way to reach this, for a caller that passes its own settings. Nothing reaches it yet: `npm run train:demos` can set only the seed. Share links would. | Apply the policy's limits before training, cap epochs and learning rate, and stop if the loss is not a number. |
 | **D4.** `vite.config.ts`, `src/web/gzip.ts` | Scene files have fixed names, so a cached old scene can run under new code after a deploy and give different results. Reproduced with altered files, not on a real host. | Add a content hash to the scene URLs and check the files at load. |
 
 ## When that code is next changed
 
-All twenty-one are low severity.
+All twenty-six are low severity.
 
 | Entry | Problem | Fix |
 | --- | --- | --- |
@@ -131,13 +155,18 @@ All twenty-one are low severity.
 | **E27.** `policyAction` in `src/sim/rollout.ts` | A policy that outputs NaN looks like an ordinary failed rollout: the arm holds still with the gripper open, and no error is raised. A heatmap of such a policy would be all red. | Check that the policy output is finite when the heatmap is built. |
 | **E28.** `runRollout` in `src/sim/rollout.ts`, used with a session | A rollout on the scene of a session that is recording spoils the recording without an error. The demo is kept, but it does not replay to its hash. Nothing in `src` does this today. | Give heatmap rollouts their own scene. |
 | **E29.** `planScriptedDemo` in `src/sim/scriptedDemos.ts`, families "left" and "right" | From random allowed starts, about three in four plans leave the reach region: 221 of 300 left and 228 of 300 right, by up to 50.9 mm (seed 20261224; the script is not in the repo). The points outside are clamped, so the driven path is not the planned one. From the default start it was 0. | Check `plan.outsideRegion` before using these families as varied-start data. |
+| **E31.** `refuseRepeatedDemos` in `scripts/train-demos.ts` | The check for repeated demos compares whole demos by content. Two separate recordings in which nobody moved are identical if they have the same length, for example two demos left untouched until the 3,000-tick limit (E12), so the second file is refused. The error is loud and no data is lost. The other way round, a hand-edited copy in which only `finalStateHash` or `endReason` differs is accepted and trained on twice. With `sample-same` that kept 574 samples and gave 10 of 20 changes wrong instead of 10 of 10. No normal way to make such a file is known. | Compare only actions and states, and skip demos that leave no training sample. This rule gave the right answer in all five cases tried in a scratch copy. Add tests for both cases with it. |
+| **E32.** `--seed` in `scripts/train-demos.ts`, `src/core/rng.ts` | Only the low 32 bits of a seed count. Seeds 1 and 4294967297 train the same policy, and so do -1 and 4294967295, but the report shows different seeds. The script header says that seeds repeat. | Limit seeds to 0 to 4294967295 wherever a user can enter one, before share links carry seeds. Do not change `Rng`: golden values depend on it. |
+| **E34.** `CleanCounts` in `src/sim/training.ts`, output of `scripts/train-demos.ts` | A demo that leaves no samples is not mentioned, so a report on five demos can really cover four. An untouched 3,000-tick demo next to a real one shows only as a higher idle total (3,051 idle ticks with the first demo of `sample-same`). | Report the kept samples per demo when the training screen is built. |
 | **D5.** `src/sim/demo.ts` | Demos with injected noise have no place for both the intended action and the applied motion. | When noise is built, store a seed and amplitude per demo. This needs a new file version. |
 | **D6.** `src/web/selfcheck/goldens.ts` | The shipped self-check page imports `test/fixtures/planarTask.ts`. | Move the file into `src/core`, update its importers and the path in `test/web/mathFunctions.test.ts`, and stop `src` from importing `test`. |
 | **D7.** `undo` in `src/web/worker.ts`, `src/web/main.ts` | One command means both "discard" and "remove the last demo", and the worker decides which when it arrives. If the recording ends just before the click, or before the command arrives, the press removes the last kept demo instead, usually the one that just ended. The page ignores repeated presses after a discard. A double-click that begins just after a demo ended by itself still removes two demos. | Add a separate `discard` command that carries the number of kept demos the page showed. Do it when the learning work next changes the worker. |
-| **D10.** `DEMO_TRAIN` in `src/web/selfcheck/plan.ts`, `test/web/demoPolicy.test.ts` | Only the golden hashes pin the training settings. Policies trained for 10 to 50 epochs also passed the quality limits. If someone changes the settings and updates the hashes, the tests pass while `bench/results/browsers.json` and the documents are out of date. | Assert the five settings in `demoPolicy.test.ts`. Compare the measured errors with that file's header whenever a hash is re-recorded. |
 | **D11.** `bench/sim.bench.ts`, `bench/web-size.ts`, `scripts/build-web-assets.ts`, `test/sim/webAssetsSource.test.ts` | The rule for size on the wire is written in several places. Some still state as fact that GitHub Pages serves `.gz` files as they are, which has not been measured: the `wireEncoding` label, the generated `assets/so101_web/SOURCE.md` and a test comment. Byte counts are not affected. | Share one rule. Correct the text when the results and assets are next regenerated, or after the first deploy settles it. |
 | **D12.** `.vite/manifest.json` in the build | The order of two entries varies between builds of the same commit: of 6 clean builds of `f5005a3`, 4 gave one hash and 2 another. The content is otherwise the same. | Compare builds without that file, or with its keys sorted. |
 | **D13.** `src/web/selfcheck/main.ts`, `test/sim/prototype/divergenceRetry.test.ts` | Text calls the scripted sample demos "recorded demos", which can be read as recorded by a person. The page text is shipped, so changing it changes the build. | Say "scripted sample demos" when the page is next changed. |
+| **D15.** `classifyDemos` in `src/sim/training.ts`, sequence constants in `src/sim/control.ts` | Cleaning replays today's constants on old demo files, and the file does not store them. The `gripper_closed` check catches a change in when the jaws switch, but not in when the sequence ends. With `ACTUATE_TICKS` at 25 instead of 15 in a scratch copy there was no error, and the founder's files kept 884 and 303 samples instead of 902 and 353. The counts pinned in the tests protect the committed files, not files that users exported. | Raise `DEMO_FILE_VERSION` whenever a sequence constant changes, or store the constants in the file. |
+| **D16.** `scripts/train-demos.ts`, `scripts/divergence.ts`, `scripts/route-shapes.ts` | The code that checks, reads and reports on a demo file exists three times. All three print a stack trace if the program reading their output closes early (EPIPE). `train-demos` also refuses a file with a byte-order mark, which the browser import accepts, and the error does not show the cause. | Use one shared helper in `scripts/` that handles both. |
+| **D17.** `trainOnDemos` in `src/sim/training.ts` | Training time has no upper limit. The 5 s budget was measured at 2,500 samples. A file with 20 demos of 3,000 ticks each kept 32,720 samples. One epoch took 449 ms and 610 ms in two measurements, so 100 epochs would take about 45 to 61 s (calculated, not run). | Decide on a limit or a warning before the Train button is built. |
 
 ## Not built or still open from week 1
 
@@ -147,7 +176,7 @@ These are not bugs. Each entry says what is open, who can close it and where it 
    - It would check three outcomes: five clustered demos succeed near the cluster and fail far from it, five spread-out demos do clearly better, and ten demos with injected noise do best.
    - Scripted demos and rollouts can already start the block in other places. The test still needs replay of such demos, so that they can be checked against their hashes ([D1](#d1-demos-from-other-starts-import-but-do-not-replay-medium)). It also needs a policy that does the task reliably, and noise support in recorded demos ([D5](#when-that-code-is-next-changed)).
    - A test or gate that draws starts from the 3 cm circle around the default start must draw only allowed ones. Only 91.6% of that circle is allowed; (0.18, 0), for example, is refused.
-   - No policy does the task reliably yet. The one trained in the repo, for a speed test on raw scripted demos, lifted the block in 0 of 20 rollouts. They were identical, because every self-check rollout uses the default start. A rough probe during the audit, with starts set by hand and code that is not in the repo, succeeded on at most 12 of 36 starts.
+   - No policy does the task reliably yet. The self-check's policy, trained for a speed test on raw scripted demos, lifted the block in 0 of 20 rollouts. They were identical, because every self-check rollout uses the default start. A rough probe during the audit, with starts set by hand and code that is not in the repo, succeeded on at most 12 of 36 starts: 4 to 7 with the old default settings (30 epochs, learning rate 0.001) and 9 to 12 with the settings that are now the default (100 epochs, 0.002). In the same probe, holding the state numbers that barely vary constant did not raise success. Its training data is not recorded here, so do not apply these numbers to cleaned demos. The effect of the normalizer floors on success has not been measured. Policies trained on cleaned demos have not been run on the task; their fit is in [E30](#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium).
    - In the toy task noise did not help, so the third outcome may prove wrong.
    - Closed by: the week-2 learning work. See [the toy results](../README.md#what-the-toy-task-showed).
 2. **CI speed calibration.** The training and physics times in CI are report-only until the speed of the shared runners is known. The physics time uses an idle arm. The full rollout workload with grasps is timed by the self-check page and `npm run bench:browsers`; no CI job records or checks a time for it, so time it on the runners before switching on a speed gate.
@@ -170,5 +199,5 @@ The checks that only a person can do (a second self-check run in a visible windo
 - The operating system's own double-clicks and key repeat; the tests imitate both.
 - Real Safari, macOS keyboards, touch, screen readers and slow laptops.
 - A real deploy, including how long the host caches files.
-- Whether a trained policy reliably succeeds from varied block starts (only a rough probe was run; see D2).
+- Whether a trained policy reliably succeeds from varied block starts (only a rough probe was run; see item 1 of [Not built or still open from week 1](#not-built-or-still-open-from-week-1)).
 - Parts of `scripts/build-web-assets.ts`, `scriptedDemos.ts`, `deviation.ts`, `mesh.ts` and `physics-check.ts`, and most test bodies.

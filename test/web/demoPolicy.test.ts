@@ -2,15 +2,25 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Policy } from "../../src/core/policy.js";
 import type { Dataset } from "../../src/core/train.js";
-import { GRIPPER_ACTION_INDEX, MAX_EE_STEP, POLICY_CLOSE_THRESHOLD, STATE_SIZE } from "../../src/sim/index.js";
+import { STATE_SIZE, classifyDemos, measureFit, parseDemoFile, type FitReport } from "../../src/sim/index.js";
 import { DEMO_WEIGHTS_HASH } from "../../src/web/selfcheck/expected.js";
-import { SAMPLE_FILE_NAMES, TRAINING_SAMPLES, sampleDemos, trainDemoPolicy, trainingSet, type SampleTexts } from "../../src/web/selfcheck/workloads.js";
+import {
+  DEMO_TRAIN,
+  SAMPLE_FILE_NAMES,
+  TRAINING_SAMPLES,
+  sampleDemos,
+  trainDemoPolicy,
+  trainingSet,
+  type SampleTexts,
+} from "../../src/web/selfcheck/workloads.js";
 
 /**
  * Policy sanity on the two sample demo files (10 scripted demos on the real
  * scene, 2,332 ticks, padded to 2,500 samples by repeating the first rows; none
  * recorded by a person): the training workload of the browser self-check and of
- * `npm run bench`, trained once.
+ * `npm run bench`, trained once. That workload is a frozen speed and
+ * determinism reference on raw ticks; the learning pipeline, which trains on
+ * cleaned samples, is trainOnDemos() (test/sim/prototype/trainOnDemos.test.ts).
  *
  * Most samples have no planar motion (the gripper waits or moves vertically),
  * so a low average error alone is weak evidence: a policy that never moves
@@ -25,7 +35,8 @@ import { SAMPLE_FILE_NAMES, TRAINING_SAMPLES, sampleDemos, trainDemoPolicy, trai
  * ticks where the recorded command changes: the policy misses all 20 closes and
  * opens in the demos, plus 2 in the repeated rows. A rule that repeats the
  * previous command scores the same, so this check does not show that the policy
- * can start a grasp.
+ * can start a grasp. Which ticks are changes comes from the controller's own
+ * rule (classifyDemos), not from comparing neighbouring rows.
  *
  * A good fit is NOT task success. In closed loop this policy never lifted the
  * block: 0 of 20 rollouts, all identical because every self-check rollout uses
@@ -37,38 +48,13 @@ const TRAIN_TIMEOUT_MS = 120_000;
 /** Largest accepted mean motion error, as a fraction of MAX_EE_STEP. */
 const MOTION_LIMIT = 0.15;
 
-type Act = (state: Float64Array, out: Float64Array) => void;
+/** Ticks in the two files, before padding. */
+const RAW_TICKS = 2_332;
 
-interface Fit {
-  /** Mean length of (dx, dy) predicted minus recorded over all samples, as a fraction of MAX_EE_STEP. */
-  readonly motionError: number;
-  /** The same over the samples whose recorded (dx, dy) is not zero. */
-  readonly movingError: number;
-  readonly movingSamples: number;
-  /** Share of samples with the wrong gripper command. */
-  readonly gripperWrong: number;
-}
-
-function measureFit(d: Dataset, act: Act): Fit {
-  const out = new Float64Array(d.outputSize);
-  let error = 0;
-  let movingError = 0;
-  let movingSamples = 0;
-  let gripperWrong = 0;
-  for (let r = 0; r < d.count; r++) {
-    act(d.inputs.subarray(r * d.inputSize, (r + 1) * d.inputSize), out);
-    const target = d.targets.subarray(r * d.outputSize, (r + 1) * d.outputSize);
-    const e = Math.hypot(out[0]! - target[0]!, out[1]! - target[1]!) / MAX_EE_STEP;
-    error += e;
-    if (target[0] !== 0 || target[1] !== 0) {
-      movingError += e;
-      movingSamples++;
-    }
-    // The gripper output is the probability of "close", judged by the same threshold as in a rollout.
-    // The recorded target is exactly 0 or 1, so 0.5 only tells the two apart; it is not that threshold.
-    if (out[GRIPPER_ACTION_INDEX]! > POLICY_CLOSE_THRESHOLD !== target[GRIPPER_ACTION_INDEX]! > 0.5) gripperWrong++;
-  }
-  return { motionError: error / d.count, movingError: movingError / movingSamples, movingSamples, gripperWrong: gripperWrong / d.count };
+/** The report's value over at least one sample. */
+function measured(x: number | "none"): number {
+  if (x === "none") throw new Error("nothing was measured");
+  return x;
 }
 
 const demoText = (name: string): string => readFileSync(new URL(`../../bench/prototype/${name}.demos.json`, import.meta.url), "utf8");
@@ -76,17 +62,26 @@ const demoText = (name: string): string => readFileSync(new URL(`../../bench/pro
 describe("policy sanity (scripted sample demos)", () => {
   let data: Dataset;
   let weightHash: string;
-  let fit: Fit;
-  let zeroMotion: Fit;
+  /** One mark per raw tick of the two files: true where the gripper command changes. */
+  let rawChanges: boolean[];
+  let fit: FitReport;
+  let zeroMotion: FitReport;
 
   beforeAll(() => {
     const texts = Object.fromEntries(SAMPLE_FILE_NAMES.map((name) => [name, demoText(name)])) as SampleTexts;
     data = trainingSet(sampleDemos(texts));
     const trained = trainDemoPolicy(data);
     weightHash = trained.weightHash;
+    rawChanges = SAMPLE_FILE_NAMES.flatMap((name) => {
+      const parsed = parseDemoFile(texts[name]);
+      if (!parsed.ok) throw new Error(`${name}: ${parsed.error}`);
+      return classifyDemos(parsed.demos, parsed.scheme).flat();
+    }).map((kind) => kind === "change");
+    // The padded rows repeat the raw ticks from the first one.
+    const isChange = Array.from({ length: data.count }, (_, r) => rawChanges[r % rawChanges.length]!);
     const policy = new Policy(trained.policy);
-    fit = measureFit(data, (state, out) => policy.act(state, out));
-    zeroMotion = measureFit(data, (_state, out) => out.fill(0));
+    fit = measureFit(data, isChange, (state, out) => policy.act(state, out));
+    zeroMotion = measureFit(data, isChange, (_state, out) => out.fill(0));
   }, TRAIN_TIMEOUT_MS);
 
   it("trains on 2,500 samples of the real 9-number state", () => {
@@ -96,24 +91,44 @@ describe("policy sanity (scripted sample demos)", () => {
     expect(data.count).toBe(2_500);
   });
 
+  it("uses the frozen settings", () => {
+    expect(DEMO_TRAIN).toStrictEqual({ hidden: [64, 64], epochs: 100, batchSize: 64, learningRate: 0.002, seed: 11 });
+  });
+
   it("gives the weights the self-check and the benchmark expect", () => {
     expect(weightHash).toBe(DEMO_WEIGHTS_HASH);
   });
 
   it("reproduces the recorded motion", () => {
-    expect(fit.motionError).toBeLessThan(MOTION_LIMIT);
+    expect(measured(fit.motion.error)).toBeLessThan(MOTION_LIMIT);
+    expect(measured(fit.motion.error).toFixed(3)).toBe("0.087");
   });
 
   it("holds the recorded gripper command between changes", () => {
-    expect(fit.gripperWrong).toBeLessThan(0.02);
+    expect(measured(fit.gripper.overall.wrongShare)).toBeLessThan(0.02);
+    expect(fit.gripper.elsewhere.wrong).toBe(0);
+  });
+
+  it("is wrong at every gripper change: 20 in the demos and 2 in the repeated rows", () => {
+    expect(rawChanges.length).toBe(RAW_TICKS);
+    expect(rawChanges.filter(Boolean).length).toBe(20);
+    expect(rawChanges.slice(0, TRAINING_SAMPLES - RAW_TICKS).filter(Boolean).length).toBe(2);
+    expect(fit.gripper.changes).toStrictEqual({ count: 22, wrong: 22, wrongShare: 1 });
+    expect(fit.gripper.closes.count).toBe(11);
+    expect(fit.gripper.opens.count).toBe(11);
+    expect(fit.gripper.elsewhere.count).toBe(2_478);
+    expect(fit.gripper.overall).toStrictEqual({ count: 2_500, wrong: 22, wrongShare: 0.0088 });
   });
 
   it("a policy that never moves fails the motion limit", () => {
-    expect(zeroMotion.motionError).toBeGreaterThan(MOTION_LIMIT);
+    expect(measured(zeroMotion.motion.error)).toBeGreaterThan(MOTION_LIMIT);
+    expect(measured(zeroMotion.motion.error).toFixed(3)).toBe("0.206");
   });
 
   it("on moving samples, has under half the error of a policy that never moves", () => {
-    expect(fit.movingSamples).toBeGreaterThan(0);
-    expect(fit.movingError).toBeLessThan(0.5 * zeroMotion.movingError);
+    expect(fit.motion.movingSamples).toBe(869); // so 65.2% of the 2,500 have no planar motion
+    expect(measured(fit.motion.movingError)).toBeLessThan(0.5 * measured(zeroMotion.motion.movingError));
+    expect(measured(fit.motion.movingError).toFixed(3)).toBe("0.145");
+    expect(measured(zeroMotion.motion.movingError).toFixed(3)).toBe("0.592");
   });
 });

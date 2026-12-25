@@ -8,7 +8,6 @@
  */
 import type { Dataset } from "../core/train.js";
 import { BLOCK_START_XY, MAX_EE_STEP } from "./control.js";
-import { VERTICAL_SCHEMES, type VerticalScheme } from "./prototype.js";
 import {
   CONTROL_HZ,
   DEMO_FILE_FORMAT,
@@ -21,6 +20,7 @@ import {
   type DemoEndReason,
   type PrototypeScene,
 } from "./prototypeApi.js";
+import { VERTICAL_SCHEMES, type VerticalScheme } from "./vertical.js";
 
 // ---------------------------------------------------------------------------
 // Layout (one row per 50 Hz tick).
@@ -51,6 +51,34 @@ export const STATE_GRIPPER_INDEX = 3;
 export const ACTION_LAYOUT: readonly string[] = Object.freeze(["dx", "dy", "gripper"]);
 export const ACTION_SIZE = 3;
 export const GRIPPER_ACTION_INDEX = 2;
+
+/**
+ * Smallest standard deviation the input normalizer may use, per state column
+ * (Dataset.inputFloors). A column that hardly varies in the demos would
+ * otherwise be scaled up enormously when a rollout moves it. Chosen from the
+ * geometry, not by trying which values fit better.
+ *
+ * Positions: 10 mm. On the four committed files, cleaned, ee_z spreads only
+ * 0.2 to 0.8 mm, but on ticks where the policy would be in control it is up to
+ * 3.1 mm from its mean: up to 6.4 units without a floor, at most 0.3 with this
+ * one. The full 34 mm descent (HOVER_Z to GRASP_Z) would be 3.4 units, but in
+ * hover-auto the scene ignores the policy during it. The other hand and block columns
+ * spread at least 12.7 mm, so the floor does not touch them. The trade-off is
+ * the target, which is constant today: moving it by 3 cm later becomes 3 units
+ * on an input the network never learned from.
+ *
+ * gripper_closed: 0.25, so a rarely seen jaw state is at most 4 units away. At
+ * normal shares the spread is about 0.5 and the floor does nothing.
+ */
+export const STATE_STD_FLOORS: readonly number[] = Object.freeze([0.01, 0.01, 0.01, 0.25, 0.01, 0.01, 0.01, 0.01, 0.01]);
+
+/**
+ * The same per action column (Dataset.targetFloors). dx and dy: 0.5 mm, 10% of
+ * MAX_EE_STEP. If all demos move along one axis, the other output is constant;
+ * without a floor it is scaled by 1 metre, and a tiny network error becomes a
+ * large move. Gripper: 0, because a binary output is never normalized.
+ */
+export const ACTION_STD_FLOORS: readonly number[] = Object.freeze([0.0005, 0.0005, 0]);
 
 export const DEMO_END_REASONS: readonly DemoEndReason[] = Object.freeze(["finish", "success", "cap"]);
 
@@ -330,6 +358,9 @@ export function replayDemo(scene: PrototypeScene, demo: RecordedDemo): string {
  * rows (STATE_SIZE wide), targets = action rows (ACTION_SIZE wide),
  * binaryOutputs = [GRIPPER_ACTION_INDEX]. Demos in order, ticks in order.
  * Throws a RangeError if there are no ticks at all.
+ *
+ * Every tick, unfiltered and without normalizer floors: the frozen self-check
+ * workload depends on it. To learn from demos use cleanDemos (training.ts).
  */
 export function demosToDataset(demos: readonly RecordedDemo[]): Dataset {
   let count = 0;

@@ -295,7 +295,7 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 **Gaps for the training step:**
 - **No block orientation.** The state does not include it. (Update 2026-12-24: the design doc now says "block position" and leaves orientation out on purpose, because the wrist roll is fixed and the block starts unrotated.)
 - **Commanded jaw state.** `gripper_closed` records what the jaws were commanded to do, not what was measured.
-- **Forced ticks during sequences.** In hover-auto, about 96 of a median 258 ticks (about 37%) fall inside automatic sequences. This figure is derived from the sequence constants. Those ticks are recorded as a forced `[0, 0, g]` that the scene ignores, and nothing in the state marks them. Training on them as decisions may teach the policy to stand still near the block and the target. Mask them, or add a sequence flag, before training.
+- **Forced ticks during sequences.** In hover-auto, about 96 of a median 258 ticks (about 37%) fall inside automatic sequences. This figure is derived from the sequence constants. Those ticks are recorded as a forced `[0, 0, g]` that the scene ignores, and nothing in the state marks them. Training on them as decisions may teach the policy to stand still near the block and the target. Mask them, or add a sequence flag, before training. (Update 2026-12-25: done for training. `cleanDemos` in `src/sim/training.ts` drops the automatic and the idle ticks and keeps the gripper changes. The demo file itself still has no sequence flag; the ticks are found by stepping the controller's own rule through the recorded actions.)
 
 ## First-load size and licensing
 
@@ -332,7 +332,7 @@ This matches the design doc's policy: a planar delta plus a binary gripper. The 
 3. **60 fps and true input-to-display latency on a real GPU.** (Update 2026-12-24: still open. One run in a normal Edge window meets the 60 fps limits; a second must agree. The self-check does not measure latency. See [task4-browsers.md](task4-browsers.md).)
 4. **Other browsers:** Firefox, WebKit and browser golden hashes. (Update 2026-12-24: now measured. The golden hashes match in Chromium, Firefox and Playwright's WebKit; real Safari is still open; see [task4-browsers.md](task4-browsers.md).)
 5. **The `Content-Encoding` the real deploy serves** for `mujoco.wasm` and the `.gz` meshes. (Update 2026-12-24: still open; `npm run check:delivery` now exists to measure it.)
-6. **Training a policy on recorded demos**, beyond the `validateDataset` check. (Update 2026-12-24: the self-check trains on the 10 scripted sample demos, for determinism and speed only. How well a policy trained on recorded demos performs is still not measured.)
+6. **Training a policy on recorded demos**, beyond the `validateDataset` check. (Update 2026-12-24: the self-check trains on the 10 scripted sample demos, for determinism and speed only. How well a policy trained on recorded demos performs is still not measured.) (Update 2026-12-25: `npm run train:demos` now trains on recorded files, after dropping the automatic and idle ticks. The fit on the cleaned scripted samples is measured: 168 of 200 gripper changes were wrong over 15 runs; see [E30](../known-issues.md#e30-the-policy-still-misses-most-gripper-changes-on-cleaned-demos-medium). How such a policy performs on the task is still not measured, and nothing was trained on a person's recording.)
 
 ## Open items
 
@@ -441,7 +441,7 @@ How to read the table:
 
 **Follow-ups.**
 - **Entry detour: fixed**, and confirmed on a person's recording on 2026-12-24 (see [Second recording](#second-recording-after-the-fix)). After **Start demo**, cursor targets outside the reach region are now ignored until one lands inside it, or a movement key is pressed (`steeringArmed`, `src/sim/session.ts`; tests in `test/sim/prototype/steeringGate.test.ts`). The gripper holds home until then. The founder's first file was recorded before the fix and keeps the detour.
-- **Prepare demos for training.** Mask the forced and idle ticks before training (see [Recorded data](#recorded-data)).
+- **Prepare demos for training.** Mask the forced and idle ticks before training (see [Recorded data](#recorded-data)). (Update 2026-12-25: done, by `cleanDemos` in `src/sim/training.ts`. It keeps 902 of 2,180 ticks in the founder's first file and 353 of 1,485 in the second.)
 - **Run both reports on the week-2 sessions.** Use `npm run divergence` and `npm run route-shapes` on the non-expert demos. Before then, decide how to define "different route" for human demos (a recalibrated threshold, or action disagreement at nearby states).
 - **Update the design doc: done** (2026-12-24). What was asked for: in 'Learning design / Known trap', replace "the natural path is a straight line" with the measurement: in the founder's 5 demos, 1 carry in 5 went around the other side and only 1 was close to straight. Then list the zero-action share and the entry detour as data-quality risks. The design doc now covers both points, the second under 'Clean demo data'.
 
